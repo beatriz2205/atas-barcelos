@@ -122,7 +122,10 @@ def make_client(model_cfg: dict, ollama_cfg: dict | None = None):
             raise RuntimeError(
                 f"Falta a variável {token_env}. Copia .env.example para .env e coloca a tua chave."
             )
-        return Client(host=ollama_cfg["host"], headers={"Authorization": f"Bearer {token}"})
+        return Client(host=ollama_cfg["host"], headers={"Authorization": f"Bearer {token}"},
+                      # chamadas penduradas sem resposta não podem bloquear uma execução
+                      # autónoma: 15 min por pedido, com repetição a cargo de quem chama
+                      timeout=900)
 
     from openai import OpenAI
 

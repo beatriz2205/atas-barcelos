@@ -82,7 +82,7 @@ def metricas_proprias(row) -> dict:
 
 
 # ---------------------------------------------------------------- RAGAS
-def avaliar_ragas(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+def avaliar_ragas(df: pd.DataFrame, cfg: dict, timeout_s: int = 600) -> pd.DataFrame:
     import os
 
     from langchain_openai import ChatOpenAI
@@ -144,9 +144,9 @@ def avaliar_ragas(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
             for r in sub.itertuples()
         ])
         res = evaluate(ds, metrics=metricas, llm=judge, embeddings=emb,
-                       # timeout/menos workers: com 180 s e 4 em paralelo, um juiz de 26B
-                       # num servidor partilhado ultrapassa o limite em >60% dos julgamentos
-                       run_config=RunConfig(max_workers=2, timeout=600))
+                       # timeout configurável: com 180 s e 4 workers, um juiz de 26B num
+                       # servidor partilhado ultrapassa o limite em >60% dos julgamentos
+                       run_config=RunConfig(max_workers=2, timeout=timeout_s))
         rdf = res.to_pandas()
         rdf["id"], rdf["modelo"], rdf["pipeline"] = sub["id"].values, modelo, pipeline
         resultados.append(rdf.drop(columns=["user_input", "response", "retrieved_contexts",
@@ -158,6 +158,9 @@ def avaliar_ragas(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sem-ragas", action="store_true")
+    ap.add_argument("--timeout", type=int, default=600,
+                    help="Limite (s) por julgamento RAGAS; valores altos (ex.: 1000000) "
+                         "equivalem a sem timeout, para execuções autónomas sem supervisão")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -177,7 +180,7 @@ def main():
     df = pd.concat([df, pd.DataFrame([metricas_proprias(r) for r in linhas])], axis=1)
 
     if not args.sem_ragas:
-        df = df.merge(avaliar_ragas(df, cfg), on=["id", "modelo", "pipeline"], how="left")
+        df = df.merge(avaliar_ragas(df, cfg, timeout_s=args.timeout), on=["id", "modelo", "pipeline"], how="left")
 
     cols_fora = ["contextos", "contextos_datas", "valores_esperados", "ata_fonte"]
     df.drop(columns=cols_fora, errors="ignore").to_csv(out / "resultados_por_pergunta.csv", index=False)
@@ -200,7 +203,7 @@ def main():
             "data_hora": pd.Timestamp.now().isoformat(timespec="seconds"),
             "ragas_ativado": not args.sem_ragas,
             "juiz": cfg.get("judge", {}).get("model"),
-            "run_config_ragas": {"max_workers": 2, "timeout": 600} if not args.sem_ragas else None,
+            "run_config_ragas": {"max_workers": 2, "timeout_s": args.timeout} if not args.sem_ragas else None,
         }
         (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 

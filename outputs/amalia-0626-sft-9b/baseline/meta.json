@@ -1,6 +1,6 @@
 {
-  "data_hora": "2026-11-22T22:19:48",
-  "git_commit": "960c846e5db8f7e0b1f4d97bd83e7d7cd8add879",
+  "data_hora": "2026-12-02T22:56:12",
+  "git_commit": "1e478cab13daceedeec7a4c8c4b57615df70e91d",
   "ollama_host": "http://afonsinho.di.uminho.pt:4590",
   "modelo": {
     "name": "amalia-0626-sft-9b",
@@ -71,11 +71,5 @@
     "Q26",
     "Q27",
     "Q28"
-  ],
-  "avaliacao": {
-    "data_hora": "2026-11-22T23:50:25",
-    "ragas_ativado": false,
-    "juiz": "gemma4:26b",
-    "run_config_ragas": null
-  }
+  ]
 }
