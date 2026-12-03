@@ -155,12 +155,66 @@ def avaliar_ragas(df: pd.DataFrame, cfg: dict, timeout_s: int = 600) -> pd.DataF
 
 
 # ---------------------------------------------------------------- main
+COLS_FORA = ["contextos", "contextos_datas", "valores_esperados", "ata_fonte"]
+
+
+def numericas(df: pd.DataFrame) -> list[str]:
+    return [c for c in df.select_dtypes("number").columns if c not in ("tokens_in",)]
+
+
+def avaliar_execucao(d: Path, cfg: dict, args) -> pd.DataFrame:
+    """Avalia UMA pasta de execução (modelo x pipeline) e grava logo os seus resultados
+    (avaliacao.csv, resumo_por_tipo.csv, meta.json). Gravar por execução evita perder as
+    já avaliadas se o RAGAS falhar a meio, e permite dividir os modelos entre pessoas."""
+    linhas = read_jsonl(d / "answers.jsonl")
+    df = pd.DataFrame(linhas)
+    # Compatibilidade com resultados gerados antes da introdução de pipelines.
+    if "pipeline" not in df:
+        df["pipeline"] = cfg["default_pipeline"]
+    df = pd.concat([df, pd.DataFrame([metricas_proprias(r) for r in linhas])], axis=1)
+    if not args.sem_ragas:
+        df = df.merge(avaliar_ragas(df, cfg, timeout_s=args.timeout),
+                      on=["id", "modelo", "pipeline"], how="left")
+
+    df.drop(columns=COLS_FORA, errors="ignore").to_csv(d / "avaliacao.csv", index=False)
+    df.groupby("tipo")[numericas(df)].mean().round(3).to_csv(d / "resumo_por_tipo.csv")
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8")) if (d / "meta.json").exists() else {}
+    meta["avaliacao"] = {
+        "data_hora": pd.Timestamp.now().isoformat(timespec="seconds"),
+        "ragas_ativado": not args.sem_ragas,
+        "juiz": cfg.get("judge", {}).get("model"),
+        "run_config_ragas": {"max_workers": 2, "timeout_s": args.timeout} if not args.sem_ragas else None,
+    }
+    (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return df
+
+
+def agregar(out: Path, execucoes: list[Path]) -> None:
+    """CSV globais a partir dos avaliacao.csv de TODAS as execuções já avaliadas, para que
+    avaliar só alguns modelos não apague os resultados dos outros."""
+    partes = [pd.read_csv(d / "avaliacao.csv") for d in execucoes if (d / "avaliacao.csv").exists()]
+    if not partes:
+        print("Nenhuma execução avaliada ainda.")
+        return
+    df = pd.concat(partes, ignore_index=True)
+    num = numericas(df)
+    df.to_csv(out / "resultados_por_pergunta.csv", index=False)
+    resumo = df.groupby(["pipeline", "modelo"])[num].mean().round(3)
+    resumo.to_csv(out / "resumo_por_modelo.csv")
+    df.groupby(["pipeline", "modelo", "tipo"])[num].mean().round(3).to_csv(out / "resumo_por_tipo.csv")
+    print(resumo.T.to_string())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sem-ragas", action="store_true")
     ap.add_argument("--timeout", type=int, default=600,
                     help="Limite (s) por julgamento RAGAS; valores altos (ex.: 1000000) "
                          "equivalem a sem timeout, para execuções autónomas sem supervisão")
+    ap.add_argument("--models", nargs="*", help="Avaliar só estes modelos (por omissão, todos)")
+    ap.add_argument("--pipelines", nargs="*", help="Avaliar só estes pipelines (por omissão, todos)")
+    ap.add_argument("--so-agregar", action="store_true",
+                    help="Não avalia nada: só refaz os CSV globais a partir dos avaliacao.csv")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -172,40 +226,19 @@ def main():
                        if len(p.relative_to(out).parts) == 3)
     if not execucoes:
         raise SystemExit("Sem respostas em outputs/. Corre primeiro src/run.py")
-    linhas = [l for d in execucoes for l in read_jsonl(d / "answers.jsonl")]
-    df = pd.DataFrame(linhas)
-    # Compatibilidade com resultados gerados antes da introdução de pipelines.
-    if "pipeline" not in df:
-        df["pipeline"] = cfg["default_pipeline"]
-    df = pd.concat([df, pd.DataFrame([metricas_proprias(r) for r in linhas])], axis=1)
 
-    if not args.sem_ragas:
-        df = df.merge(avaliar_ragas(df, cfg, timeout_s=args.timeout), on=["id", "modelo", "pipeline"], how="left")
+    if not args.so_agregar:
+        alvo = [d for d in execucoes
+                if (not args.models or d.parts[-2] in args.models)
+                and (not args.pipelines or d.parts[-1] in args.pipelines)]
+        if not alvo:
+            raise SystemExit("Nenhuma execução corresponde a --models/--pipelines.")
+        for n, d in enumerate(alvo, 1):
+            print(f"[{n}/{len(alvo)}] a avaliar {d.parts[-2]} / {d.parts[-1]}", flush=True)
+            avaliar_execucao(d, cfg, args)
+            print(f"    -> {d / 'avaliacao.csv'}", flush=True)
 
-    cols_fora = ["contextos", "contextos_datas", "valores_esperados", "ata_fonte"]
-    df.drop(columns=cols_fora, errors="ignore").to_csv(out / "resultados_por_pergunta.csv", index=False)
-
-    num = [c for c in df.select_dtypes("number").columns if c not in ("tokens_in",)]
-    resumo = df.groupby(["pipeline", "modelo"])[num].mean().round(3)
-    resumo.to_csv(out / "resumo_por_modelo.csv")
-    df.groupby(["pipeline", "modelo", "tipo"])[num].mean().round(3).to_csv(out / "resumo_por_tipo.csv")
-    print(resumo.T.to_string())
-
-    # cada pasta de execução fica autónoma: resultados da própria execução + contexto do juiz
-    for d in execucoes:
-        sub = df[(df["modelo"] == d.parts[-2]) & (df["pipeline"] == d.parts[-1])]
-        if sub.empty:
-            continue
-        sub.drop(columns=cols_fora, errors="ignore").to_csv(d / "avaliacao.csv", index=False)
-        sub.groupby("tipo")[num].mean().round(3).to_csv(d / "resumo_por_tipo.csv")
-        meta = json.loads((d / "meta.json").read_text(encoding="utf-8")) if (d / "meta.json").exists() else {}
-        meta["avaliacao"] = {
-            "data_hora": pd.Timestamp.now().isoformat(timespec="seconds"),
-            "ragas_ativado": not args.sem_ragas,
-            "juiz": cfg.get("judge", {}).get("model"),
-            "run_config_ragas": {"max_workers": 2, "timeout_s": args.timeout} if not args.sem_ragas else None,
-        }
-        (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    agregar(out, execucoes)
 
 
 if __name__ == "__main__":
