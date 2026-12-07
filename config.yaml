@@ -42,9 +42,12 @@ pipeline_defaults: &pipeline_defaults
     top_k: 5
   generation:
     temperature: 0.0
-    # 1024 e não 512: o Qwen 3 gera raciocínio (<think>) que esgotava o teto de 512
-    # antes da resposta final (4 respostas vazias em 28 perguntas no primeiro ensaio).
-    max_tokens: 1024
+    # 4096: o Qwen 3 gera raciocínio (<think>) antes da resposta. Com 512 esgotava o teto
+    # (4 respostas vazias no primeiro ensaio); com 1024 ainda deixava 22 respostas vazias
+    # nos pipelines do RQ2 (sobretudo com mais contexto, ex.: top_k_10). Os modelos sem
+    # raciocínio geram 80-250 tokens e não são afetados; o Gervásio, nas perguntas em que
+    # entra em ciclo, passa a repetir até aos 4096 em vez de 1024.
+    max_tokens: 4096
   prompt:
     strict_grounding: true
     abstention_text: A informação não consta das atas fornecidas.
