@@ -147,3 +147,8 @@ models:
 # Tem 26B, acima dos geradores mas mais económico do que o anterior modelo de 119B.
 judge:
   model: gemma4:26b
+  # Limites por pedido ao juiz: sem eles, o raciocínio podia entrar em ciclo e gerar até
+  # encher a janela de 262 144 tokens, parando a avaliação. Um julgamento normal usa poucas
+  # centenas de tokens; só os pedidos em ciclo são cortados (ficam sem valor no RAGAS).
+  num_predict: 4096
+  num_ctx: 32768

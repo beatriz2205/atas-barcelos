@@ -117,6 +117,12 @@ def avaliar_ragas(df: pd.DataFrame, cfg: dict, timeout_s: int = 600) -> pd.DataF
             raise RuntimeError(f"Falta a variável {token_env}; configura a tua chave em .env.")
         judge_llm = ChatOllama(
             base_url=cfg["ollama"]["host"], model=j["model"], temperature=0,
+            # Limites do juiz (ver `judge` no config.yaml). Sem eles, o raciocínio interno
+            # pode entrar em ciclo com temperature=0 e gerar até encher a janela de contexto
+            # (262 144 tokens no gemma4:26b), bloqueando a avaliação durante horas. Um
+            # julgamento normal fica muito abaixo destes valores, por isso não muda.
+            num_predict=j.get("num_predict", 4096),
+            num_ctx=j.get("num_ctx", 32768),
             client_kwargs={"headers": {"Authorization": f"Bearer {token}"}},
         )
     else:
@@ -182,7 +188,7 @@ def avaliar_execucao(d: Path, cfg: dict, args) -> pd.DataFrame:
     meta["avaliacao"] = {
         "data_hora": pd.Timestamp.now().isoformat(timespec="seconds"),
         "ragas_ativado": not args.sem_ragas,
-        "juiz": cfg.get("judge", {}).get("model"),
+        "juiz": cfg.get("judge", {}),  # modelo e limites (num_predict, num_ctx)
         "run_config_ragas": {"max_workers": 2, "timeout_s": args.timeout} if not args.sem_ragas else None,
     }
     (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
