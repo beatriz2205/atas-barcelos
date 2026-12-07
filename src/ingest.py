@@ -62,6 +62,11 @@ DATA_RE = re.compile(
 
 def extrair_data(texto: str) -> str | None:
     """Devolve a 1.ª data encontrada no texto em formato ISO (AAAA-MM-DD)."""
+    return next(extrair_datas(texto), None)
+
+
+def extrair_datas(texto: str):
+    """Todas as datas do texto (por extenso ou com algarismos), em formato ISO."""
     t = re.sub(r"\s+", " ", sem_acentos(texto.lower()))
     for m in DATA_RE.finditer(t):
         # dia: últimos tokens numéricos antes do mês
@@ -83,8 +88,7 @@ def extrair_data(texto: str) -> str | None:
             ano_toks.pop()
         dia, ano = palavras_para_numero(dia_toks), palavras_para_numero(ano_toks)
         if dia and ano and 1 <= dia <= 31 and 1970 <= ano <= 2100:
-            return f"{ano:04d}-{MESES[m.group(2)]:02d}-{dia:02d}"
-    return None
+            yield f"{ano:04d}-{MESES[m.group(2)]:02d}-{dia:02d}"
 
 
 # ---------------------------------------------------------------- limpeza

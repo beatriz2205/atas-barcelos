@@ -26,17 +26,33 @@ MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "a
 
 
 def datas_por_extenso(texto: str) -> str:
-    """Datas ISO do texto escritas por extenso ("2025-03-31" -> "31 de março de 2025").
-
-    O prompt pede as fontes no formato (Ata n.º X, AAAA-MM-DD) e os modelos tendem a
-    escrever também a data da resposta assim; sem esta conversão, uma resposta certa
-    perderia os valores esperados "31" ou "março" em valores_corretos.
+    """As datas do texto na forma "31 de março de 2025", seja qual for a forma escrita:
+    ISO ("2025-03-31") ou por extenso, como nas atas ("trinta e um de março de dois mil
+    e vinte e cinco"). Sem isto, uma resposta certa perderia os valores esperados "31"
+    ou "março" em valores_corretos só por escrever a data de outra forma.
     """
+    from ingest import extrair_datas
+
+    iso = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", texto) + list(extrair_datas(texto))
     return " ".join(
         f"{int(d)} de {MESES[int(m) - 1]} de {a}"
-        for a, m, d in re.findall(r"\b(\d{4})-(\d{2})-(\d{2})\b", texto)
+        for a, m, d in (x.split("-") for x in iso)
         if 1 <= int(m) <= 12
     )
+
+
+# "Ata n.º 7, 2025-03-31" ou "reunião n.º 17, 2025-08-04": a citação da fonte que o prompt pede
+CITACAO = re.compile(r"(?i)(\b(?:ata|reuni[aã]o)\s+n\.?\s*[º°o]?\.?\s*\d+)\s*[,;:–-]\s*\d{4}-\d{2}-\d{2}")
+
+
+def sem_datas_das_citacoes(texto: str) -> str:
+    """Retira a data das citações de fonte, mantendo o n.º da ata.
+
+    A data citada como fonte não é a resposta do modelo: sem isto, uma resposta que diz
+    "26 de março" mas cita "(Ata n.º 7, 2025-03-31)" contaria os valores "31" e "março"
+    como certos. O n.º da ata mantém-se, porque há perguntas que pedem a fonte.
+    """
+    return CITACAO.sub(r"\1", texto)
 
 
 def norm(s: str) -> str:
@@ -73,7 +89,8 @@ def metricas_proprias(row) -> dict:
     }
     esperados = row.get("valores_esperados") or []
     if resp and esperados:
-        r = norm(row["resposta"] + " " + datas_por_extenso(row["resposta"]))
+        texto = sem_datas_das_citacoes(row["resposta"])
+        r = norm(texto + " " + datas_por_extenso(texto))
         out["valores_corretos"] = sum(norm(v) in r for v in esperados) / len(esperados)
     fontes = row.get("ata_fonte") or []
     if fontes:  # métrica de retrieval: alguma ata certa (pela data da reunião) nos top-k?
