@@ -152,3 +152,8 @@ judge:
   # centenas de tokens; só os pedidos em ciclo são cortados (ficam sem valor no RAGAS).
   num_predict: 4096
   num_ctx: 32768
+  # Sem raciocínio interno: com ele, o juiz gastava os 4096 tokens a "pensar" em tarefas
+  # simples (ex.: dividir uma resposta em afirmações) e devolvia resposta vazia, o que
+  # fazia falhar a faithfulness e a factual correctness. Sem raciocínio, a mesma tarefa
+  # sai em ~90 tokens, com o JSON pedido pelo RAGAS.
+  reasoning: false

@@ -123,6 +123,7 @@ def avaliar_ragas(df: pd.DataFrame, cfg: dict, timeout_s: int = 600) -> pd.DataF
             # julgamento normal fica muito abaixo destes valores, por isso não muda.
             num_predict=j.get("num_predict", 4096),
             num_ctx=j.get("num_ctx", 32768),
+            reasoning=j.get("reasoning", False),
             client_kwargs={"headers": {"Authorization": f"Bearer {token}"}},
         )
     else:
