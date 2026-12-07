@@ -73,9 +73,17 @@
     "Q28"
   ],
   "avaliacao": {
-    "data_hora": "2026-11-22T23:50:25",
-    "ragas_ativado": false,
-    "juiz": "gemma4:26b",
-    "run_config_ragas": null
+    "data_hora": "2026-12-07T20:45:15",
+    "ragas_ativado": true,
+    "juiz": {
+      "model": "gemma4:26b",
+      "num_predict": 4096,
+      "num_ctx": 32768,
+      "reasoning": false
+    },
+    "run_config_ragas": {
+      "max_workers": 2,
+      "timeout_s": 1000000
+    }
   }
 }
