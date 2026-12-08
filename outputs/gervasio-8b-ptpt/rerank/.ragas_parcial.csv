@@ -1,5 +1,0 @@
-faithfulness,answer_relevancy,factual_correctness(mode=f1),llm_context_precision_with_reference,context_recall,id,modelo,pipeline
-1.0,0.9681478188319885,0.0,0.9999999999,1.0,Q01,gervasio-8b-ptpt,rerank
-1.0,0.7736898170775289,0.0,0.99999999998,1.0,Q02,gervasio-8b-ptpt,rerank
-1.0,0.4591758875990573,0.5,0.94999999997625,1.0,Q03,gervasio-8b-ptpt,rerank
-0.5,0.0,0.0,0.699999999965,1.0,Q04,gervasio-8b-ptpt,rerank
