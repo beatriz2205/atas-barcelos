@@ -1,0 +1,93 @@
+{
+  "data_hora": "2026-12-08T15:51:13",
+  "git_commit": "ef606e07e01c1049333be9e545df1be9c3056f79",
+  "ollama_host": "http://afonsinho.di.uminho.pt:4590",
+  "modelo": {
+    "name": "amalia-0626-sft-9b",
+    "model": "amalia-9b-0626-sft:latest"
+  },
+  "pipeline": {
+    "nome": "rerank",
+    "ocr": {
+      "language": "por",
+      "force_ocr": false,
+      "rotate_pages": true,
+      "deskew": false,
+      "clean": false,
+      "remove_background": false
+    },
+    "chunking": {
+      "max_chars": 1500,
+      "overlap_chars": 200
+    },
+    "embeddings": {
+      "provider": "ollama",
+      "model": "embeddinggemma:latest",
+      "query_prefix": "task: search result | query: ",
+      "document_prefix": "title: none | text: "
+    },
+    "retrieval": {
+      "top_k": 5,
+      "rerank": {
+        "model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "candidates": 20
+      }
+    },
+    "generation": {
+      "temperature": 0.0,
+      "max_tokens": 4096
+    },
+    "prompt": {
+      "strict_grounding": true,
+      "abstention_text": "A informação não consta das atas fornecidas.",
+      "language": "português europeu",
+      "require_citations": true
+    },
+    "description": "Baseline com reranking dos 20 primeiros excertos por um cross-encoder multilingue."
+  },
+  "n_perguntas": 28,
+  "ids_perguntas": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q20",
+    "Q21",
+    "Q22",
+    "Q23",
+    "Q24",
+    "Q25",
+    "Q26",
+    "Q27",
+    "Q28"
+  ],
+  "avaliacao": {
+    "data_hora": "2026-12-08T18:00:12",
+    "ragas_ativado": true,
+    "juiz": {
+      "model": "gemma4:26b",
+      "num_predict": 4096,
+      "num_ctx": 32768,
+      "reasoning": false
+    },
+    "run_config_ragas": {
+      "max_workers": 2,
+      "timeout_s": 1800
+    }
+  }
+}
