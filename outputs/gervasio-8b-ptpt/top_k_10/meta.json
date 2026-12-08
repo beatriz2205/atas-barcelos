@@ -1,0 +1,92 @@
+{
+  "data_hora": "2026-12-08T10:11:39",
+  "git_commit": "4cb2ea21f60de46809ae9ed018ea7148af0b7f94",
+  "ollama_host": "http://afonsinho.di.uminho.pt:4590",
+  "modelo": {
+    "name": "gervasio-8b-ptpt",
+    "model": "hf.co/mradermacher/gervasio-8b-portuguese-ptpt-decoder-GGUF:Q4_K_M",
+    "stop": [
+      "<|im_end|>"
+    ]
+  },
+  "pipeline": {
+    "nome": "top_k_10",
+    "ocr": {
+      "language": "por",
+      "force_ocr": false,
+      "rotate_pages": true,
+      "deskew": false,
+      "clean": false,
+      "remove_background": false
+    },
+    "chunking": {
+      "max_chars": 1500,
+      "overlap_chars": 200
+    },
+    "embeddings": {
+      "provider": "ollama",
+      "model": "embeddinggemma:latest",
+      "query_prefix": "task: search result | query: ",
+      "document_prefix": "title: none | text: "
+    },
+    "retrieval": {
+      "top_k": 10
+    },
+    "generation": {
+      "temperature": 0.0,
+      "max_tokens": 4096
+    },
+    "prompt": {
+      "strict_grounding": true,
+      "abstention_text": "A informação não consta das atas fornecidas.",
+      "language": "português europeu",
+      "require_citations": true
+    },
+    "description": "Baseline com os dez excertos semanticamente mais próximos."
+  },
+  "n_perguntas": 28,
+  "ids_perguntas": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q20",
+    "Q21",
+    "Q22",
+    "Q23",
+    "Q24",
+    "Q25",
+    "Q26",
+    "Q27",
+    "Q28"
+  ],
+  "avaliacao": {
+    "data_hora": "2026-12-08T11:34:58",
+    "ragas_ativado": true,
+    "juiz": {
+      "model": "gemma4:26b",
+      "num_predict": 4096,
+      "num_ctx": 32768,
+      "reasoning": false
+    },
+    "run_config_ragas": {
+      "max_workers": 2,
+      "timeout_s": 1800
+    }
+  }
+}
