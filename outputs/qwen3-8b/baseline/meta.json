@@ -1,6 +1,6 @@
 {
-  "data_hora": "2026-12-02T22:49:21",
-  "git_commit": "1e478cab13daceedeec7a4c8c4b57615df70e91d",
+  "data_hora": "2026-12-07T21:45:51",
+  "git_commit": "1b1c2188011d1ba7ecb355602671d1972ab8d622",
   "ollama_host": "http://afonsinho.di.uminho.pt:4590",
   "modelo": {
     "name": "qwen3-8b",
@@ -31,7 +31,7 @@
     },
     "generation": {
       "temperature": 0.0,
-      "max_tokens": 1024
+      "max_tokens": 4096
     },
     "prompt": {
       "strict_grounding": true,
@@ -71,5 +71,19 @@
     "Q26",
     "Q27",
     "Q28"
-  ]
+  ],
+  "avaliacao": {
+    "data_hora": "2026-12-08T01:54:55",
+    "ragas_ativado": true,
+    "juiz": {
+      "model": "gemma4:26b",
+      "num_predict": 4096,
+      "num_ctx": 32768,
+      "reasoning": false
+    },
+    "run_config_ragas": {
+      "max_workers": 2,
+      "timeout_s": 1000000
+    }
+  }
 }
