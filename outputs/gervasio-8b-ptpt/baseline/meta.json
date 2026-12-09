@@ -76,7 +76,7 @@
     "Q28"
   ],
   "avaliacao": {
-    "data_hora": "2026-12-08T08:42:11",
+    "data_hora": "2026-12-09T07:41:32",
     "ragas_ativado": true,
     "juiz": {
       "model": "gemma4:26b",
