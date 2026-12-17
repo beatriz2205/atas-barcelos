@@ -124,45 +124,65 @@ def pareado(modelo, p1, p2):
     print()
 
 
+def efeitos_celula(modelo, pipeline, limpo):
+    """Medias de uma celula, all ou limpo, para o calculo de efeitos."""
+    linhas, _ = le_celula(modelo, pipeline)
+    if limpo:
+        linhas = [r for r in linhas if not r["_vazia"] and not r["_truncada"]]
+    return {m: media(linhas, m) for m in METRICAS}
+
+
 def sensibilidade():
-    """Efeitos limpos das variantes face a duas referencias; conta modelos com mesmo sinal."""
-    print("=== Sensibilidade: deltas limpos (variante - referencia), duas referencias ===")
-    efeitos = {}
-    for pipeline in PIPELINES:
-        if pipeline in (REF1, REF2):
-            continue
-        deltas1, deltas2 = [], []
-        for modelo in MODELOS:
-            linhas_r1, _ = le_celula(modelo, REF1)
-            linhas_r2, _ = le_celula(modelo, REF2)
-            linhas_v, _ = le_celula(modelo, pipeline)
-            limpo_r1 = [r for r in linhas_r1 if not r["_vazia"] and not r["_truncada"]]
-            limpo_r2 = [r for r in linhas_r2 if not r["_vazia"] and not r["_truncada"]]
-            limpo_v = [r for r in linhas_v if not r["_vazia"] and not r["_truncada"]]
-            for m in METRICAS:
-                v = media(limpo_v, m)
-                b1 = media(limpo_r1, m)
-                b2 = media(limpo_r2, m)
-                if None in (v, b1, b2):
-                    continue
-                deltas1.append((modelo, m, v - b1))
-                deltas2.append((modelo, m, v - b2))
-        for m in METRICAS:
-            d1 = [(mo, d) for mo, mm, d in deltas1 if mm == m]
-            d2 = [(mo, d) for mo, mm, d in deltas2 if mm == m]
-            if len(d1) < 6 or len(d2) < 6:
+    """Efeitos das variantes face a duas referencias, nas versoes all e limpo.
+
+    Regra de afirmacao (descritiva): um efeito afirma-se se, com CADA uma das
+    duas referencias, tiver o mesmo sinal (o dominante) em pelo menos 5 dos
+    6 modelos. Empates (delta = 0) nao contam a favor.
+    """
+    print("=== Efeitos (variante - referencia), versoes all e limpo ===")
+    print("Por celula: 'vs baseline' e 'vs ocr_deskew' (ordem: "
+          + ", ".join(MODELOS) + "); entre parenteses, modelos com o sinal "
+            "dominante / 6.")
+    afirmados = []
+    for limpo in (False, True):
+        modo = "limpo" if limpo else "all"
+        print(f"\n--- modo {modo} ---")
+        for pipeline in PIPELINES:
+            if pipeline in (REF1, REF2):
                 continue
-            mesmos = sum(1 for i in range(6) if d1[i][1] * d2[i][1] > 0)
-            linha = f"  {pipeline:<18}{m:<20} vs {REF1:<10} " + " ".join(f"{d:+.3f}" for _, d in d1)
-            linha += f" | vs {REF2:<10} " + " ".join(f"{d:+.3f}" for _, d in d2)
-            linha += f" | mesmos sinais: {mesmos}/6"
-            print(linha)
-            efeitos[(pipeline, m)] = mesmos
-    print()
-    print("Efeitos com mesmo sinal nas duas referencias em >=5/6 modelos:")
-    for (pipeline, m), n in sorted(efeitos.items()):
-        if n >= 5:
-            print(f"  {pipeline:<18}{m:<20} {n}/6")
+            cel = {mo: efeitos_celula(mo, pipeline, limpo) for mo in MODELOS}
+            ref1 = {mo: efeitos_celula(mo, REF1, limpo) for mo in MODELOS}
+            ref2 = {mo: efeitos_celula(mo, REF2, limpo) for mo in MODELOS}
+            for m in METRICAS:
+                d1 = [cel[mo][m] - ref1[mo][m] for mo in MODELOS]
+                d2 = [cel[mo][m] - ref2[mo][m] for mo in MODELOS]
+                if any(v is None for v in d1 + d2):
+                    continue
+
+                def sinal_dominante(deltas):
+                    pos = sum(1 for v in deltas if v > 0)
+                    neg = sum(1 for v in deltas if v < 0)
+                    if pos >= neg:
+                        return +1, pos
+                    return -1, neg
+
+                s1, n1 = sinal_dominante(d1)
+                s2, n2 = sinal_dominante(d2)
+                linha = (f"  {pipeline:<18}{m:<20} vs {REF1:<10} "
+                         + " ".join(f"{v:+.3f}" for v in d1)
+                         + f" ({n1}/6 {'+' if s1 > 0 else '-'}) | vs {REF2:<10} "
+                         + " ".join(f"{v:+.3f}" for v in d2)
+                         + f" ({n2}/6 {'+' if s2 > 0 else '-'})")
+                if n1 >= 5 and n2 >= 5:
+                    linha += "  <- AFIRMADO"
+                    afirmados.append((modo, pipeline, m, s1, n1, n2))
+                elif n1 >= 4 and n2 >= 4:
+                    linha += "  <- tendencia"
+                print(linha)
+    print("\nEfeitos AFIRMADOS (>=5/6 com cada referencia):")
+    for modo, pipeline, m, s, n1, n2 in afirmados:
+        print(f"  {modo:<6} {pipeline:<18}{m:<20} sinal {'+' if s > 0 else '-'} "
+              f"({n1}/6 e {n2}/6)")
 
 
 def main():
