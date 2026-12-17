@@ -33,10 +33,10 @@ sobre as Atas da Câmara Municipal de Barcelos}
 \maketitle
 
 \begin{abstract}
-Este trabalho avalia comparativamente modelos de linguagem de grande dimensão (LLMs) na tarefa de resposta a perguntas sobre as atas das reuniões da Câmara Municipal de Barcelos, através de uma infraestrutura RAG (\textit{Retrieval-Augmented Generation}) padronizada. O desenho experimental assenta em dois eixos independentes: (i) com o pipeline fixo, comparam-se seis modelos abertos entre 8 e 14 mil milhões de parâmetros, incluindo um par da mesma família afinado por SFT e por DPO, o que permite isolar o efeito da estratégia de afinação; (ii) com o modelo fixo, variam-se decisões individuais do pipeline (OCR, \textit{chunking}, recuperação e \textit{prompt}), o que permite medir o contributo de cada decisão. A avaliação combina as métricas do framework RAGAS, julgadas por um modelo não pertencente à amostra, com métricas determinísticas próprias, orientadas à precisão factual e à abstenção correta. Este documento descreve o corpus, a metodologia e o protocolo de avaliação, e apresenta a execução experimental completa, os seis modelos nos nove \textit{pipelines}, com os resultados obtidos e a respetiva discussão.
+Este trabalho avalia, de forma comparativa, modelos de linguagem de grande dimensão (LLMs) na resposta a perguntas sobre as atas das reuniões da Câmara Municipal de Barcelos, recorrendo a uma infraestrutura RAG (\textit{Retrieval-Augmented Generation}) padronizada. O desenho experimental assenta em dois eixos independentes: (i) com o \textit{pipeline} fixo, comparam-se seis modelos abertos entre 8 e 14 mil milhões de parâmetros, incluindo um par da mesma família afinado por SFT e por DPO, o que permite isolar o efeito da estratégia de afinação; (ii) com o modelo fixo, fazem-se variar decisões individuais do \textit{pipeline} (OCR, \textit{chunking}, recuperação e \textit{prompt}), o que permite medir o contributo de cada uma. A avaliação combina as métricas do \textit{framework} RAGAS, julgadas por um modelo externo à amostra, com métricas determinísticas próprias, orientadas à precisão factual e à abstenção correta. Os seis modelos foram executados nos nove \textit{pipelines} (54 configurações) sobre 28 perguntas. Os resultados mostram que: (i) o gerador explica entre 50 e 83\,\% da variância das métricas, contra 3 a 17\,\% atribuídos ao \textit{pipeline}; (ii) os modelos falham em sentidos opostos, uns respondendo em excesso e outros recusando em excesso, pelo que uma classificação assente numa única métrica é enganadora; (iii) a precisão nominal do contexto recuperado não prevê a qualidade final das respostas, ao contrário da sua cobertura; e (iv) nesta amostra, a estratégia de afinação (SFT \textit{vs.} DPO) separa mais os modelos do que a escala (8 \textit{vs.} 14B). Discute-se ainda a variabilidade do protocolo, que delimita o que pode ser afirmado com 28 perguntas.
 \end{abstract}
 
-\noindent\textbf{Palavras-chave:} avaliação de LLMs; RAG; português europeu; documento oficial; RAGAS; recuperação de informação.
+\noindent\textbf{Palavras-chave:} avaliação de LLMs; RAG; português europeu; documentação administrativa; RAGAS; alucinação; recuperação de informação.
 
 \newpage
 
@@ -46,53 +46,53 @@ Este trabalho avalia comparativamente modelos de linguagem de grande dimensão (
 \section{Introdução}
 \label{sec:intro}
 
-Os modelos de linguagem de grande dimensão (LLMs) têm vindo a assumir um papel central na extração e no questionamento de informação em conjuntos documentais. Contudo, a sua aplicação à documentação administrativa em português europeu, neste caso, as atas das reuniões da Câmara Municipal de Barcelos, levanta desafios específicos que este trabalho procura caracterizar e medir. Para tal, é construído um pipeline RAG (\textit{Retrieval-Augmented Generation}; \cite{lewis}) padronizado, que ancora as respostas dos modelos nos excertos pertinentes das atas, e é definido um protocolo de avaliação comparativa devidamente controlado.
+Os modelos de linguagem de grande dimensão (LLMs) têm vindo a assumir um papel central na extração de informação e na resposta a perguntas sobre conjuntos documentais. Contudo, a sua aplicação à documentação administrativa em português europeu, neste caso as atas das reuniões da Câmara Municipal de Barcelos, levanta desafios específicos que este trabalho procura caracterizar e medir. Para tal, constrói-se um \textit{pipeline} RAG (\textit{Retrieval-Augmented Generation}; \cite{lewis}) padronizado, que ancora as respostas dos modelos nos excertos pertinentes das atas, e define-se um protocolo de avaliação comparativa devidamente controlado.
 
-O objetivo é duplo. Por um lado, pretende-se determinar que modelos, numa gama de recursos moderada (8 a 14 mil milhões de parâmetros), respondem de forma mais fiel e completa a perguntas sobre as deliberações municipais. Por outro, pretende-se quantificar o efeito de cada decisão de desenho do pipeline, OCR, \textit{chunking}, recuperação e \textit{prompt},na qualidade das respostas.
+O objetivo é duplo. Por um lado, pretende-se determinar que modelos, numa gama de recursos moderada (8 a 14 mil milhões de parâmetros), respondem de forma mais fiel e completa a perguntas sobre as deliberações municipais. Por outro, pretende-se quantificar o efeito de cada decisão de desenho do \textit{pipeline} (OCR, \textit{chunking}, recuperação e \textit{prompt}) na qualidade das respostas.
 
-Este duplo objetivo é materializado em duas questões de investigação:
-
+Este duplo objetivo concretiza-se em duas questões de investigação:
 
 \begin{description}
     \item[RQ1.] Que diferenças de desempenho apresentam modelos abertos de 8 a 14B, (i) de famílias distintas e (ii) de uma mesma família afinada por SFT e por DPO, na resposta a perguntas sobre documentação administrativa em português europeu?
-    \item[RQ2.] Qual o efeito isolado de cada decisão do pipeline RAG (OCR, \textit{chunking}, estratégia de recuperação e \textit{prompt}) na qualidade da recuperação e das respostas?
+    \item[RQ2.] Qual é o efeito isolado de cada decisão do \textit{pipeline} RAG (OCR, \textit{chunking}, estratégia de recuperação e \textit{prompt}) na qualidade da recuperação e das respostas?
 \end{description}
 
 As contribuições do projeto são:
 
 \begin{enumerate}
     \item uma infraestrutura RAG modular e reutilizável, na qual cada decisão de desenho é explícita e configurável;
-    \item um desenho experimental de dois eixos (modelo e pipeline) que isola a variável em estudo em cada comparação;
+    \item um desenho experimental de dois eixos (modelo e \textit{pipeline}) que isola a variável em estudo em cada comparação e que, na execução, foi alargado a um desenho fatorial completo de 54 configurações;
     \item um protocolo de avaliação que combina métricas RAGAS com métricas determinísticas próprias, incluindo medidas diretas de alucinação e de abstenção;
-    \item um conjunto de perguntas de avaliação, orientado ao domínio das atas municipais, com respostas de referência confirmadas junto das fontes.
+    \item um conjunto de perguntas de avaliação, orientado ao domínio das atas municipais, com respostas de referência confirmadas junto das fontes;
+    \item uma análise transversal das 54 configurações que quantifica o peso relativo do modelo e do \textit{pipeline}, caracteriza os perfis de erro de cada modelo e documenta as fontes de variabilidade do protocolo, indo além da simples comparação de valores médios.
 \end{enumerate}
 
 \subsection{Contexto e Motivação}
 
-As atas das reuniões de câmara contêm informação estruturada mas complexa, com:
+As atas das reuniões de câmara contêm informação estruturada, mas complexa:
 \begin{itemize}
-    \item textos em português europeu com terminologia jurídica e administrativa;
+    \item textos em português europeu, com terminologia jurídica e administrativa;
     \item datas escritas por extenso (por exemplo, ``aos trinta dias do mês de janeiro de dois mil e vinte e cinco'');
     \item estrutura hierárquica: atas $\rightarrow$ propostas $\rightarrow$ deliberações;
-    \item informação distribuída por múltiplos documentos.
+    \item informação distribuída por vários documentos.
 \end{itemize}
 
-A avaliação de LLMs neste contexto permite compreender:
+A avaliação de LLMs neste contexto permite perceber:
 \begin{itemize}
     \item a capacidade de cada modelo para lidar com o português europeu administrativo;
-    \item de que modo o tamanho do modelo afeta o desempenho em tarefas de extração;
+    \item de que modo a dimensão do modelo afeta o desempenho em tarefas de extração;
     \item a eficácia relativa de modelos generalistas e de modelos especializados em português;
-    \item a resistência à alucinação, face a perguntas sem resposta no corpus.
+    \item a resistência à alucinação perante perguntas sem resposta no corpus.
 \end{itemize}
 
 \section{Trabalho Relacionado}
 \label{sec:relacionado}
 
-O enquadramento metodológico do projeto apoia-se em três linhas de trabalho. Em primeiro lugar, a geração aumentada por recuperação \cite{lewis} e a recuperação densa de passagens \cite{dpr} estabelecem o paradigma em que um modelo gerador condiciona as suas respostas nos excertos recuperados de um índice de passagens. A recuperação léxica baseada em BM25 \cite{bm25} mantém-se complementar à recuperação semântica, sendo a sua fusão, nomeadamente por \textit{Reciprocal Rank Fusion} \cite{rrf}, uma prática corrente em sistemas RAG modernos; a normalização lexical das duas partes recorre a \textit{stemming}, para o qual o algoritmo Snowball \cite{snowball} é a implementação de referência para o português.
+O enquadramento metodológico do projeto apoia-se em três linhas de trabalho. Em primeiro lugar, a geração aumentada por recuperação \cite{lewis} e a recuperação densa de passagens \cite{dpr} estabelecem o paradigma em que um modelo gerador condiciona as suas respostas aos excertos recuperados de um índice de passagens. A recuperação léxica baseada em BM25 \cite{bm25} mantém-se complementar à recuperação semântica, sendo a fusão de ambas, nomeadamente por \textit{Reciprocal Rank Fusion} \cite{rrf}, uma prática corrente em sistemas RAG modernos; a normalização lexical dos dois ramos recorre a \textit{stemming}, para o qual o algoritmo Snowball \cite{snowball} é a implementação de referência para o português.
 
-Em segundo lugar, a avaliação de sistemas RAG tem sido sistematizada pelo framework RAGAS \cite{ragas}, que introduz métricas julgadas por LLM para a fidelidade e a relevância das respostas e para a qualidade dos contextos recuperados. Este projeto adota essas métricas e complementa-as com métricas determinísticas próprias, de modo a que os resultados não dependam exclusivamente de um juiz automatizado.
+Em segundo lugar, a avaliação de sistemas RAG tem sido sistematizada pelo \textit{framework} RAGAS \cite{ragas}, que introduz métricas julgadas por LLM para a fidelidade e a relevância das respostas e para a qualidade dos contextos recuperados. Este projeto adota essas métricas e complementa-as com métricas determinísticas próprias, de modo a que os resultados não dependam exclusivamente de um juiz automatizado.
 
-Em terceiro lugar, a amostra de modelos avaliados acompanha o panorama recente de LLMs abertos multilingues: das famílias Qwen \cite{qwen3}, Phi \cite{phi4} e Gemma \cite{gemma3}, bem como o esforço emergente de especialização em português europeu, representado neste estudo pelos modelos Gervásio e AMALIA. A comparação controlada entre variantes de afinação da mesma família (SFT e DPO) segue a prática de estudos de ablação entre estratégias de alinhamento.
+Em terceiro lugar, a amostra de modelos avaliados acompanha o panorama recente de LLMs abertos multilingues, nas famílias Qwen \cite{qwen3}, Phi \cite{phi4} e Mistral \cite{ministral}, bem como o esforço emergente de especialização em português europeu, representado neste estudo pelos modelos Gervásio \cite{gervasio} e AMALIA \cite{amalia}. A comparação controlada entre variantes de afinação da mesma família (SFT e DPO) segue a prática dos estudos de ablação entre estratégias de alinhamento.
 
 \section{Corpus de Atas}
 \label{sec:corpus}
@@ -103,29 +103,28 @@ O corpus é composto por 23 atas das reuniões da Câmara Municipal de Barcelos 
     \item atas n.º 1 a 4 do mandato 2025-2029, de novembro e dezembro de 2025.
 \end{itemize}
 
-Duas características do corpus condicionaram o desenho do pipeline:
+Duas características do corpus condicionaram o desenho do \textit{pipeline}:
 \begin{itemize}
-    \item \textbf{Numeração repetida.} Como a numeração recomeça com o novo mandato, existem duas atas com cada um dos números 1 a 4. Por isso, as atas são identificadas pela data da reunião (AAAA-MM-DD), tanto nas perguntas (campo \texttt{ata\_fonte}) como nas métricas de recuperação.
-    \item \textbf{Ata incompleta.} O PDF disponível da ata n.º 5 (3 de março de 2025) tem apenas uma página (a página 48 da ata), com o fim da proposta n.º 33 e o início da n.º 34. A ata fica no corpus, mas nenhuma pergunta depende dela.
+    \item \textbf{Numeração repetida.} Como a numeração recomeça com o novo mandato, existem duas atas com cada um dos números 1 a 4. Por esse motivo, as atas são identificadas pela data da reunião (AAAA-MM-DD), tanto nas perguntas (campo \texttt{ata\_fonte}) como nas métricas de recuperação.
+    \item \textbf{Ata incompleta.} O PDF disponível da ata n.º 5 (3 de março de 2025) tem apenas uma página (a página 48 da ata), com o final da proposta n.º 33 e o início da n.º 34. A ata permanece no corpus, mas nenhuma pergunta depende dela.
 \end{itemize}
 
 \subsection{Extração de Metadados}
 
 O número, a data e o tipo de cada reunião são extraídos do título da ata (\textit{``Ata n.º X da Reunião Ordinária \ldots{} realizada em \ldots''}). A extração teve de atender a três particularidades:
 \begin{itemize}
-    \item o número da ata aparece numa linha isolada no PDF e seria removido pela limpeza de números de página, pelo que os metadados são lidos do texto antes da limpeza;
-    \item a posição do título no texto extraído depende do extrator (o PyMuPDF coloca-o depois do primeiro parágrafo), pelo que o título é procurado e não assumido no início;
-    \item o tipo de reunião é lido apenas do título, já que o corpo das atas ordinárias menciona frequentemente reuniões extraordinárias (por exemplo, na aprovação de atas anteriores).
+    \item o número da ata surge numa linha isolada no PDF e seria removido pela limpeza de números de página, pelo que os metadados são lidos do texto antes da limpeza;
+    \item a posição do título no texto extraído depende do extrator (o PyMuPDF coloca-o depois do primeiro parágrafo), pelo que o título é procurado e não assumido no início do texto;
+    \item o tipo de reunião é lido apenas do título, uma vez que o corpo das atas ordinárias menciona frequentemente reuniões extraordinárias (por exemplo, na aprovação de atas anteriores).
 \end{itemize}
-Quando o título não é legível, os metadados são obtidos do nome do ficheiro.
+Quando o título não é legível, os metadados são obtidos a partir do nome do ficheiro.
 
 \section{Metodologia}
 \label{sec:metodologia}
 
 \subsection{Visão Geral}
 
-O pipeline segue uma arquitetura modular em quatro etapas:
-
+O \textit{pipeline} segue uma arquitetura modular em cinco etapas:
 
 \begin{figure}[htbp]
 \centering
@@ -187,96 +186,93 @@ O pipeline segue uma arquitetura modular em quatro etapas:
 
 \end{tikzpicture}%
 }%
-\caption{Arquitetura do pipeline. As setas contínuas indicam a ordem de execução; as tracejadas, as entradas e os artefactos produzidos por cada etapa.}
+\caption{Arquitetura do \textit{pipeline}. As setas contínuas indicam a ordem de execução; as tracejadas, as entradas e os artefactos produzidos por cada etapa.}
 \label{fig:pipeline}
 \end{figure}
 
-
-
-Cada pipeline é uma configuração RAG completa, definida no ficheiro \texttt{config.yaml} com as secções OCR, \textit{chunking}, \textit{embeddings}, recuperação, geração e \textit{prompt}. Os modelos ficam fora desta estrutura, o que permite fixar um deles e variar apenas o pipeline (Secção~\ref{subsec:variantes}).
+Cada \textit{pipeline} é uma configuração RAG completa, definida no ficheiro \texttt{config.yaml}, com secções para OCR, \textit{chunking}, \textit{embeddings}, recuperação, geração e \textit{prompt}. Os modelos ficam fora desta estrutura, o que permite fixar um deles e variar apenas o \textit{pipeline} (Secção~\ref{subsec:variantes}).
 
 \subsection{Decisões de Desenho}
 \label{subsec:decisoes}
 
-As decisões de desenho foram tomadas com o objetivo de isolar a variável em estudo e garantir uma comparação justa. As principais decisões do pipeline de referência (\texttt{baseline}) são:
+As decisões de desenho foram tomadas com o objetivo de isolar a variável em estudo e garantir uma comparação justa. As principais decisões do \textit{pipeline} de referência (\texttt{baseline}) são:
 
 \begin{table}[h!]
 \centering
-\caption{Decisões de desenho do pipeline RAG}
+\caption{Decisões de desenho do \textit{pipeline} RAG}
 \label{tab:decisoes}
 \begin{tabular}{>{\raggedright\arraybackslash}p{7cm}>{\raggedright\arraybackslash}p{8cm}}
 \toprule
 \textbf{Decisão} & \textbf{Justificação} \\ \midrule
 OCR só nas páginas sem texto (OCRmyPDF/Tesseract, português, com correção de rotação) & As páginas digitalizadas passam a ter texto; as restantes mantêm o texto original do PDF, que é exato e não está sujeito a erros de reconhecimento (Secção~\ref{subsec:ocr}) \\ \midrule
-Recuperação fixa partilhada por todos os modelos & Isola a variável em estudo: apenas o gerador muda, permitindo comparação justa entre modelos \\ \midrule
-\textit{Chunking} por ``PROPOSTA N.º X'' + janela de 1500 caracteres com sobreposição de 200 & Cada deliberação fica num \textit{chunk} coerente; evita misturar propostas diferentes no mesmo \textit{chunk} \\ \midrule
-Cabeçalho com metadados em cada \textit{chunk}: [Ata n.º X | tipo | data] & As atas usam datas por extenso; o cabeçalho torna perguntas por data/n.º de ata recuperáveis \\ \midrule
+Recuperação fixa, partilhada por todos os modelos & Isola a variável em estudo: apenas o gerador muda, o que permite uma comparação justa entre modelos \\ \midrule
+\textit{Chunking} por ``PROPOSTA N.º X'' + janela de 1500 caracteres com sobreposição de 200 & Cada deliberação fica num \textit{chunk} coerente, o que evita misturar propostas diferentes no mesmo \textit{chunk} \\ \midrule
+Cabeçalho com metadados em cada \textit{chunk}: [Ata n.º X | tipo | data] & As atas usam datas por extenso; o cabeçalho torna recuperáveis as perguntas formuladas por data ou por número de ata \\ \midrule
 Atas identificadas pela data da reunião, e não pelo número & A numeração recomeça em cada mandato (Secção~\ref{sec:corpus}) \\ \midrule
-\textit{Embeddings} multilingues: embeddinggemma (servidor Ollama da universidade), com prefixos distintos para perguntas e documentos & Modelo multilingue treinado para pesquisa, disponível na infraestrutura da universidade; o mesmo modelo é usado para indexar e pesquisar \\ \midrule
-Top-k = 5 para todos os modelos & Recuperação idêntica para todos, eliminando variabilidade \\ \midrule
-\texttt{temperature} = 0 e \texttt{max\_tokens} = 1024 & Respostas determinísticas e reprodutíveis; o teto de 1024 deixa espaço ao raciocínio interno de modelos como o Qwen~3, que com 512 esgotava o limite antes da resposta final (4 de 28 respostas saíram vazias no primeiro ensaio) \\ \midrule
-\textit{Prompt} obriga a responder ``A informação não consta das atas fornecidas.'' quando não há informação & Permite medir alucinação de forma objetiva e determinística \\ \midrule
-Orquestrador/juiz RAGAS separado dos modelos avaliados (Gemma, 26B) & Evita que o juiz favoreça o próprio modelo; capacidade superior aos geradores, custo moderado (Secção~\ref{subsec:juiz}) \\ \midrule
-Limpeza de texto: remoção de tracejados, números de página, hifenização & Normalização do texto extraído dos PDFs \\ \midrule
-Extração de datas por extenso para formato ISO & Conversão automática de datas como ``trinta e um de março de dois mil e vinte e cinco'' para ``2025-03-31'' \\ \bottomrule
+\textit{Embeddings} multilingues: embeddinggemma (servidor Ollama da universidade), com prefixos distintos para perguntas e documentos & Modelo multilingue treinado para pesquisa, disponível na infraestrutura da universidade; o mesmo modelo é usado para indexar e para pesquisar \\ \midrule
+Top-$k$ = 5 para todos os modelos & Recuperação idêntica para todos, o que elimina a variabilidade \\ \midrule
+\texttt{temperature} = 0 e \texttt{max\_tokens} definido por modelo (1024 ou 4096) & Respostas tendencialmente determinísticas e reprodutíveis; o teto deve deixar espaço ao raciocínio interno de modelos como o Qwen~3, que com 512 esgotava o limite antes da resposta final (4 de 28 respostas saíram vazias no primeiro ensaio). O valor efetivamente usado em cada execução está registado em \texttt{meta.json} e não foi uniforme (Secção~\ref{subsec:teto}) \\ \midrule
+\textit{Prompt} que obriga a responder ``A informação não consta das atas fornecidas.'' quando não há informação & Permite medir a alucinação de forma objetiva e determinística \\ \midrule
+Orquestrador/juiz RAGAS separado dos modelos avaliados (Gemma, 26B) & Evita que o juiz favoreça o próprio modelo; tem capacidade superior à dos geradores e custo moderado (Secção~\ref{subsec:juiz}) \\ \midrule
+Limpeza do texto: remoção de tracejados, de números de página e de hifenização & Normalização do texto extraído dos PDFs \\ \midrule
+Extração de datas por extenso para o formato ISO & Conversão automática de datas como ``trinta e um de março de dois mil e vinte e cinco'' para ``2025-03-31'' \\ \bottomrule
 \end{tabular}
 \end{table}
-\newpage 
 
 \subsection{OCR}
 \label{subsec:ocr}
 
-O OCR (OCRmyPDF com Tesseract, língua portuguesa) é aplicado antes da extração de texto, e o \texttt{ingest.py} implementa dois modos de operação:
+O OCR (OCRmyPDF~\cite{ocrmypdf} com Tesseract~\cite{tesseract}, língua portuguesa) é aplicado antes da extração de texto, e o \texttt{ingest.py} implementa dois modos de operação:
 
 \begin{itemize}
     \item \textbf{OCR seletivo} (\texttt{force\_ocr: false}, configuração de referência): apenas as páginas sem texto extraível são reconhecidas, através da opção \texttt{-{}-skip-text} do OCRmyPDF; as restantes mantêm o texto original do PDF.
     \item \textbf{OCR total} (\texttt{force\_ocr: true}): todas as páginas são rasterizadas e reconhecidas, incluindo as que já têm texto extraível.
 \end{itemize}
 
-A configuração de referência adota o OCR seletivo. As 23 atas de 2025 são PDFs gerados digitalmente: na ingestão, o OCRmyPDF não encontrou nenhuma página sem texto, e a camada de texto embutida mostrou-se fiável, permitindo extrair corretamente o número, a data e o tipo de reunião de todas as atas. Nestas condições, o OCR total não traria qualquer ganho, já que o texto original é exato e o OCR pode, no máximo, igualá-lo. Pelo contrário, substituiria texto exato por texto reconhecido, sujeito a erros sobretudo em algarismos (valores, datas e números de proposta), que são precisamente o que muitas perguntas avaliam, e aumentaria o tempo de ingestão de poucos minutos para cerca de duas horas. Com o corpus atual, o OCR seletivo produz o mesmo texto que a extração direta; o passo fica preparado para atas digitalizadas, como os livros de atas de 1974 a 1977 do Arquivo Municipal. Em ambos os modos, os PDFs processados são guardados em cache, pelo que o OCR só é feito uma vez por configuração.
+A configuração de referência adota o OCR seletivo. As 23 atas de 2025 são PDFs gerados digitalmente: na ingestão, o OCRmyPDF não encontrou nenhuma página sem texto e a camada de texto embutida revelou-se fiável, permitindo extrair corretamente o número, a data e o tipo de reunião de todas as atas. Nestas condições, o OCR total não traria qualquer ganho, já que o texto original é exato e o OCR pode, no máximo, igualá-lo. Pelo contrário, substituiria texto exato por texto reconhecido, sujeito a erros sobretudo em algarismos (valores, datas e números de proposta), que são precisamente aquilo que muitas perguntas avaliam, e aumentaria o tempo de ingestão de poucos minutos para cerca de duas horas. Com o corpus atual, o OCR seletivo produz o mesmo texto que a extração direta; o passo fica preparado para atas digitalizadas, como os livros de atas de 1974 a 1977 do Arquivo Municipal. Em ambos os modos, os PDFs processados são guardados em cache, pelo que o OCR só é executado uma vez por configuração.
 
 \subsection{Recuperação de Excertos}
 \label{subsec:pesquisa}
 
-O pipeline de referência usa recuperação semântica: a pergunta é convertida num \textit{embedding} e o ChromaDB devolve os top-k excertos mais próximos pela semelhança do cosseno (top-5 para o pipeline de comparação dos modelos). Para responder à RQ2, foram definidas variantes de recuperação (Secção~\ref{subsec:variantes}), descritas de seguida.
-
-
+O \textit{pipeline} de referência usa recuperação semântica: a pergunta é convertida num \textit{embedding} e o ChromaDB~\cite{chromadb} devolve os $k$ excertos mais próximos, pela semelhança do cosseno ($k=5$ no \textit{pipeline} de comparação dos modelos). Para responder à RQ2, foram definidas variantes de recuperação (Secção~\ref{subsec:variantes}), descritas de seguida.
 
 \begin{itemize}
-    \item \textbf{Pesquisa híbrida.} A recuperação semântica capta sinónimos e paráfrases, mas falha em nomes próprios, códigos e termos raros, em que a pesquisa por palavras-chave (BM25; \cite{bm25}) funciona melhor. O BM25 é aplicado após uma normalização lexical das duas partes (excertos e pergunta), composta por quatro etapas: conversão para minúsculas; remoção de acentos (que torna a pesquisa insensível a variações de acentuação entre o texto reconhecido por OCR e a pergunta); remoção de palavras comuns do português (\textit{stopwords}); e redução das palavras à raiz por \textit{stemming} Snowball em português \cite{snowball}. Dois conjuntos de exemplos ilustram a aproximação lexical assim obtida: 
+    \item \textbf{Pesquisa híbrida.} A recuperação semântica capta sinónimos e paráfrases, mas falha em nomes próprios, códigos e termos raros, casos em que a pesquisa por palavras-chave (BM25; \cite{bm25}) funciona melhor. O BM25 é aplicado após uma normalização lexical dos excertos e da pergunta, composta por quatro etapas: conversão para minúsculas; remoção de acentos (que torna a pesquisa insensível a variações de acentuação entre o texto reconhecido por OCR e a pergunta); remoção de palavras comuns do português (\textit{stopwords}); e redução das palavras à raiz por \textit{stemming} Snowball em português \cite{snowball}. Dois conjuntos de exemplos ilustram a aproximação lexical assim obtida:
     \begin{itemize}
-    \item ``aprovada'', ``aprovação'' e ``aprovar'' reduzem ao mesmo \textit{token}: ``aprov'';
-    \item ``contratar'', ``contrato'', ``contratação'' e ``contratos'' convergem para ``contrat''.
-\end{itemize}
+        \item ``aprovada'', ``aprovação'' e ``aprovar'' reduzem-se ao mesmo \textit{token}: ``aprov'';
+        \item ``contratar'', ``contrato'', ``contratação'' e ``contratos'' convergem para ``contrat''.
+    \end{itemize}
 
-\noindent Uma pesquisa por qualquer destas formas recupera, por isso, excertos que contêm qualquer uma das restantes. As duas listas de resultados são fundidas por \textit{Reciprocal Rank Fusion} \cite{rrf}, $\mathrm{score}(d) = \sum 1/(60 + \mathrm{posição}(d))$, que combina as posições e não os valores, já que os do cosseno e do BM25 não são comparáveis. Uma variante alternativa usa a soma ponderada dos valores normalizados (0,7 semântico e 0,3 BM25). A normalização lexical aplica-se apenas ao ramo léxico do \textit{pipeline}; o ramo semântico opera sobre o texto original, para que o modelo de \textit{embeddings} capte as variações que o \textit{stemming} agressivo poderia perder.
-    \item \textbf{Filtro por data.} A recuperação vetorial não é adequada a valores exatos como datas. Quando a pergunta indica a data de uma reunião existente no corpus, a pesquisa é restringida aos excertos dessa ata, através de um filtro sobre os metadados. Datas sem reunião correspondente (por exemplo, em perguntas com premissas falsas) são ignoradas.
-    \item \textbf{Reranking.} Recuperam-se os 20 excertos mais próximos e um \textit{cross-encoder} multilingue (\texttt{mmarco-\allowbreak mMiniLMv2}), que lê a pergunta e o excerto em conjunto e os reordena, ficando-se com os 5 melhores.
+    \noindent Uma pesquisa por qualquer destas formas recupera, por isso, excertos que contêm qualquer uma das restantes. As duas listas de resultados são fundidas por \textit{Reciprocal Rank Fusion} \cite{rrf}, $\mathrm{score}(d) = \sum 1/(60 + \text{posição}(d))$, que combina as posições e não os valores, já que os do cosseno e os do BM25 não são comparáveis. Uma variante alternativa usa a soma ponderada dos valores normalizados (0,7 para o ramo semântico e 0,3 para o BM25). A normalização lexical aplica-se apenas ao ramo léxico; o ramo semântico opera sobre o texto original, para que o modelo de \textit{embeddings} capte as variações que um \textit{stemming} agressivo poderia fazer perder.
+    \item \textbf{Filtro por data.} A recuperação vetorial não é adequada a valores exatos como as datas. Quando a pergunta indica a data de uma reunião existente no corpus, a pesquisa é restringida aos excertos dessa ata, através de um filtro sobre os metadados. As datas sem reunião correspondente (por exemplo, em perguntas com premissas falsas) são ignoradas.
+    \item \textbf{\textit{Reranking}.} Recuperam-se os 20 excertos mais próximos e um \textit{cross-encoder} multilingue (\texttt{mmarco-\allowbreak mMiniLMv2}; \cite{mmarco}), que lê a pergunta e o excerto em conjunto, reordena-os e retém os 5 melhores.
 \end{itemize}
 
 \subsection{Geração e \textit{Prompt}}
 
-As respostas são geradas com \texttt{temperature} = 0, para reprodutibilidade, e \texttt{max\_tokens} = 1024, um teto que deixa espaço ao raciocínio interno de modelos como o Qwen~3, que com o valor inicial de 512 esgotava o limite antes de produzir a resposta final, e um \textit{prompt} de sistema que impõe três regras: responder apenas com base nos excertos fornecidos; responder ``A informação não consta das atas fornecidas.'' quando não há informação; e indicar as fontes no formato (Ata n.º X, AAAA-MM-DD), em português europeu. A imposição da citação da ata de origem permite às métricas determinísticas (Secção~\ref{sec:avaliacao}) verificar a correspondência entre a resposta e a ata correta; a variante \texttt{prompt\_sem\_fontes} remove esta exigência, para medir o seu efeito.
+As respostas são geradas com \texttt{temperature} = 0, para favorecer a reprodutibilidade, e com um teto de geração (\texttt{max\_tokens}) que deve deixar espaço ao raciocínio interno de modelos como o Qwen~3, o qual, com um valor inicial de 512, esgotava o limite antes de produzir a resposta final. O teto efetivamente usado variou entre 1024 e 4096 consoante o modelo e o \textit{pipeline} (Secção~\ref{subsec:teto}). O \textit{prompt} de sistema impõe três regras: responder apenas com base nos excertos fornecidos; responder ``A informação não consta das atas fornecidas.'' quando não há informação; e indicar as fontes no formato (Ata n.º X, AAAA-MM-DD), em português europeu. A citação obrigatória da ata de origem permite às métricas determinísticas (Secção~\ref{sec:avaliacao}) verificar a correspondência entre a resposta e a ata correta; a variante \texttt{prompt\_sem\_fontes} remove esta exigência, para medir o seu efeito.
 
-\subsection{Desenho Experimental: Variantes do Pipeline}
+\subsection{Desenho Experimental: Variantes do \textit{Pipeline}}
 \label{subsec:variantes}
 
 O desenho experimental organiza-se em dois eixos independentes, de modo que, em cada comparação, apenas uma variável muda:
 
 \begin{description}
-    \item[Eixo 1 --- modelos.] O pipeline é fixo (o \texttt{baseline}) e comparam-se os seis modelos da Secção~\ref{subsec:modelos}; as diferenças observadas são atribuídas ao gerador (RQ1).
-    \item[Eixo 2 --- pipelines.] O modelo é fixo (o melhor avaliado no Eixo) e varia, de cada vez, uma única decisão do pipeline; as diferenças observadas são atribuídas a essa decisão (RQ2).
+    \item[Eixo 1 --- modelos.] O \textit{pipeline} é fixo (o \texttt{baseline}) e comparam-se os seis modelos da Secção~\ref{subsec:modelos}; as diferenças observadas são atribuídas ao gerador (RQ1).
+    \item[Eixo 2 --- \textit{pipelines}.] O modelo é fixo e varia-se, de cada vez, uma única decisão do \textit{pipeline}; as diferenças observadas são atribuídas a essa decisão (RQ2).
 \end{description}
 
-Cada variante do Eixo 2 altera uma única decisão do pipeline de referência, para que a diferença observada seja atribuível a essa decisão:
+Na execução, o Eixo 2 não ficou limitado ao melhor modelo do Eixo 1: os nove \textit{pipelines} foram executados com os seis modelos, o que corresponde a um desenho fatorial completo de 54 configurações. Esta extensão permite, além dos efeitos principais, estimar interações entre modelo e \textit{pipeline} (Secção~\ref{subsec:transversal}).
+
+Cada variante do Eixo 2 altera uma única decisão do \textit{pipeline} de referência, para que a diferença observada seja atribuível a essa decisão:
 
 \begin{table}[h!]
 \centering
-\caption{Variantes do pipeline (Eixo 2), definidas em \texttt{config.yaml}}
+\caption{Variantes do \textit{pipeline} (Eixo 2), definidas em \texttt{config.yaml}}
 \label{tab:pipelines}
 \begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.8cm}}
 \toprule
-\textbf{Pipeline} & \textbf{Decisão em estudo} & \textbf{Alteração em relação ao \texttt{baseline}} \\ \midrule
+\textbf{\textit{Pipeline}} & \textbf{Decisão em estudo} & \textbf{Alteração em relação ao \texttt{baseline}} \\ \midrule
 \texttt{baseline} & --- & Referência: OCR só nas páginas sem texto, com correção de rotação, \textit{chunks} por proposta, embeddinggemma, top-5 e \textit{prompt} com citação de fontes \\ \midrule
 \texttt{ocr\_deskew} & Correção de inclinação no OCR & Correção da inclinação das páginas digitalizadas no OCR \\ \midrule
 \texttt{chunks\_2500} & Tamanho dos \textit{chunks} & \textit{Chunks} de 2500 caracteres com sobreposição de 300 \\ \midrule
@@ -289,12 +285,12 @@ Cada variante do Eixo 2 altera uma única decisão do pipeline de referência, p
 \end{tabular}
 \end{table}
 
-As variantes que só alteram a recuperação ou o \textit{prompt} produzem o mesmo OCR, os mesmos \textit{chunks} e o mesmo índice que o \texttt{baseline}, pelo que reutilizam esses artefactos. Apenas \texttt{ocr\_deskew} e \texttt{chunks\_2500} exigem OCR ou indexação próprios.
+As variantes que apenas alteram a recuperação ou o \textit{prompt} produzem o mesmo OCR, os mesmos \textit{chunks} e o mesmo índice que o \texttt{baseline}, pelo que reutilizam esses artefactos. Só \texttt{ocr\_deskew} e \texttt{chunks\_2500} exigem OCR ou indexação próprios.
 
 \subsection{Modelos Avaliados}
 \label{subsec:modelos}
 
-Para responder à RQ1, os modelos foram selecionados segundo três critérios: (i) gama de parâmetros de 8 a 14\,B, que constitui o compromisso exequível entre capacidade e latência na infraestrutura disponível; (ii) disponibilidade de modelos abertos no servidor Ollama da universidade; e (iii) variedade de famílias e de estratégias de afinação, de modo a permitir tanto comparações entre famílias como uma comparação controlada dentro de uma mesma família.
+Para responder à RQ1, os modelos foram selecionados segundo três critérios: (i) gama de parâmetros de 8 a 14\,B, que constitui o compromisso exequível entre capacidade e latência na infraestrutura disponível; (ii) disponibilidade de modelos abertos no servidor Ollama \cite{ollama} da universidade; e (iii) variedade de famílias e de estratégias de afinação, de modo a permitir tanto comparações entre famílias como uma comparação controlada dentro de uma mesma família.
 
 \begin{table}[h!]
 \centering
@@ -304,33 +300,33 @@ Para responder à RQ1, os modelos foram selecionados segundo três critérios: (
 \toprule
 \textbf{Modelo} & \textbf{Parâmetros} & \textbf{Origem} & \textbf{Papel no estudo} \\ \midrule
 Qwen~3~8B & 8B & Qwen 3, generalista multilingue & Referência generalista \cite{qwen3} \\ \midrule
-Gervásio~8B PT-PT & 8B & Modelo aberto afiado em português europeu (GGUF, Q4\_K\_M) & Efeito da especialização em PT-PT, à mesma escala \\ \midrule
-AMALIA 0626 SFT~9B & 9B & Família AMALIA, afiada por SFT & Par controlado com a variante DPO (mesma família e escala) \\ \midrule
-AMALIA 0626 DPO~9B & 9B & Família AMALIA, afiada por DPO & Comparação SFT vs.\ DPO (estratégia de alinhamento) \\ \midrule
-Phi-4~14B & 14B & Microsoft & Primeiro par de 14B \\ \midrule
+Gervásio~8B PT-PT & 8B & Modelo aberto afinado em português europeu (GGUF, Q4\_K\_M) & Efeito da especialização em PT-PT, à mesma escala \\ \midrule
+AMALIA 0626 SFT~9B & 9B & Família AMALIA, afinada por SFT & Par controlado com a variante DPO (mesma família e escala) \\ \midrule
+AMALIA 0626 DPO~9B & 9B & Família AMALIA, afinada por DPO & Comparação SFT \textit{vs.}\ DPO (estratégia de alinhamento) \\ \midrule
+Phi-4~14B & 14B & Microsoft & Primeiro par de 14B \cite{phi4} \\ \midrule
 Ministral~3~14B & 14B & Mistral AI & Segundo par de 14B \\ \bottomrule
 \end{tabular}
 \end{table}
 
-A composição da amostra permite três comparações controladas: entre famílias à mesma escala (os dois pares, de 8 a 9B e de 14B); entre especialização em português e generalismo (Gervásio vs.\ Qwen~3); e dentro da mesma família, entre estratégias de afinação (AMALIA SFT vs.\ DPO), esta última é a única comparação em que família, escala e ascendente de treino se mantêm constantes, pelo que a diferença observada é diretamente atribuível à estratégia de alinhamento.
+A composição da amostra permite três comparações controladas: entre famílias à mesma escala (os dois pares, de 8 a 9B e de 14B); entre especialização em português e generalismo (Gervásio \textit{vs.}\ Qwen~3); e, dentro da mesma família, entre estratégias de afinação (AMALIA SFT \textit{vs.}\ DPO). Esta última é a única comparação em que a família, a escala e o ascendente de treino se mantêm constantes, pelo que a diferença observada é diretamente atribuível à estratégia de alinhamento.
 
-Os resultados serão sempre discutidos com o número de parâmetros em conta: as diferenças entre 8B e 14B não serão atribuídas apenas à família do modelo. 
+Os resultados são sempre discutidos tendo em conta o número de parâmetros: as diferenças entre 8B e 14B não serão atribuídas apenas à família do modelo.
 
-Registe-se uma limitação: o Gervásio é avaliado numa versão quantizada para GGUF (Q4\_K\_M, $\approx$4 bits), enquanto os restantes modelos correm em pesos completos. Parte de eventuais diferenças face ao Qwen~3, de que é descendente, poderá decorrer da quantização e não apenas da especialização em português. O \textit{endpoint} e o método de autenticação estão registados em \texttt{config.yaml};
+Registe-se uma limitação: o Gervásio é avaliado numa versão quantizada para GGUF (Q4\_K\_M, $\approx$4 bits), enquanto os restantes modelos correm em pesos completos. Parte das eventuais diferenças face ao Qwen~3, de que é descendente, poderá decorrer da quantização e não apenas da especialização em português. O \textit{endpoint} e o método de autenticação estão registados em \texttt{config.yaml}.
 
 \subsection{Orquestrador e Modelo Juiz}
 \label{subsec:juiz}
 
-O modelo \texttt{gemma4:26b} (família Gemma; \cite{gemma3}) foi escolhido como orquestrador/juiz das métricas RAGAS. Tem 26B parâmetros, acima dos geradores de 8 a 14B, como é exigível, para que o juiz avalie modelos comparáveis ou inferiores em capacidade, e não pertence à amostra avaliada. 
+O modelo \texttt{gemma4:26b} (família Gemma; \cite{gemma4}) foi escolhido como orquestrador/juiz das métricas RAGAS. Tem 26B parâmetros, mais do que os geradores de 8 a 14B, o que é exigível para que o juiz avalie modelos de capacidade comparável ou inferior, e não pertence à amostra avaliada.
 
-Neste projeto, ``orquestrador'' significa o avaliador que coordena o julgamento das respostas nas métricas RAGAS; não responde às perguntas do conjunto experimental. As respostas medidas são sempre produzidas pelos seis modelos da Secção~\ref{subsec:modelos}.
+Neste projeto, ``orquestrador'' designa o avaliador que coordena o julgamento das respostas nas métricas RAGAS; não responde às perguntas do conjunto experimental. As respostas medidas são sempre produzidas pelos seis modelos da Secção~\ref{subsec:modelos}.
 
 \section{Protocolo de Avaliação}
 \label{sec:avaliacao}
 
 \subsection{Métricas RAGAS}
 
-O framework RAGAS (\textit{Retrieval-Augmented Generation Assessment}; \cite{ragas}) fornece métricas baseadas em LLM-juiz para avaliar tanto a recuperação como a geração:
+O \textit{framework} RAGAS (\textit{Retrieval-Augmented Generation Assessment}; \cite{ragas}) fornece métricas baseadas em LLM-juiz para avaliar tanto a recuperação como a geração:
 
 \begin{table}[h!]
 \centering
@@ -341,18 +337,17 @@ O framework RAGAS (\textit{Retrieval-Augmented Generation Assessment}; \cite{rag
 \textbf{Métrica} & \textbf{O que mede} & \textbf{Componente} \\ \midrule
 \texttt{faithfulness} & A resposta é suportada pelos excertos? (anti-alucinação) & Geração \\ \midrule
 \texttt{answer\_relevancy} & A resposta responde à pergunta? & Geração \\ \midrule
-\texttt{factual\_correctness} & Afirmações da resposta vs.\ referência (F1) & Geração \\ \midrule
+\texttt{factual\_correctness} & Afirmações da resposta \textit{vs.}\ referência (F1) & Geração \\ \midrule
 \texttt{llm\_context\_precision\_\allowbreak with\_reference} & Os excertos úteis aparecem no topo? & Recuperação \\ \midrule
 \texttt{context\_recall} & Os excertos cobrem a informação da referência? & Recuperação \\ \bottomrule
 \end{tabular}
 \end{table}
 
-A métrica \texttt{answer\_relevancy} compara \textit{embeddings}, calculados com o mesmo modelo usado na recuperação (embeddinggemma).
+A métrica \texttt{answer\_relevancy} compara \textit{embeddings}, calculados com o mesmo modelo usado na recuperação (embeddinggemma; \cite{embeddinggemma}).
 
 \subsection{Métricas Determinísticas}
 
-Para complementar o RAGAS e validar os seus resultados, foram implementadas métricas determinísticas que não dependem de um juiz LLM:
-
+Para complementar o RAGAS e validar os seus resultados, foram implementadas métricas determinísticas, que não dependem de um juiz LLM:
 
 \begin{table}[h!]
 \centering
@@ -363,23 +358,23 @@ Para complementar o RAGAS e validar os seus resultados, foram implementadas mét
 \textbf{Métrica} & \textbf{Definição} & \textbf{Avalia} \\ \midrule
 \texttt{valores\_corretos} & Percentagem de \texttt{valores\_esperados} presentes na resposta & Precisão factual \\ \midrule
 \texttt{abstencao\_correta} & Respondeu quando havia resposta / recusou quando não havia & Comportamento adequado \\ \midrule
-\texttt{alucinacao} & Respondeu a uma pergunta sem resposta nas atas (deveria recusar) & Medida direta de alucinação \\ \midrule
-\texttt{falsa\_recusa} & Disse ``não consta'' quando a resposta estava disponível & Sub-utilização do contexto \\ \midrule
-\texttt{retrieval\_hit@k} & Alguma das atas corretas (identificadas pela data) está nos top-k excertos & Qualidade da recuperação \\ \midrule
-\texttt{latencia\_s} & Tempo de resposta em segundos & Eficiência \\ \midrule
-\texttt{tokens\_out} & Número de valores gerados & Verbosidade/custo \\ \bottomrule
+\texttt{alucinacao} & Respondeu a uma pergunta sem resposta nas atas (devia ter recusado) & Medida direta de alucinação \\ \midrule
+\texttt{falsa\_recusa} & Disse ``não consta'' quando a resposta estava disponível & Subutilização do contexto \\ \midrule
+\texttt{retrieval\_hit@k} & Alguma das atas corretas (identificadas pela data) está nos top-$k$ excertos & Qualidade da recuperação \\ \midrule
+\texttt{latencia\_s} & Tempo de resposta, em segundos & Eficiência \\ \midrule
+\texttt{tokens\_out} & Número de \textit{tokens} gerados & Verbosidade/custo \\ \bottomrule
 \end{tabular}
 \end{table}
 
-Uma pergunta é considerada sem resposta quando a sua resposta de referência é uma recusa (``não consta'', ``não é possível'') ou um pedido de clarificação, independentemente do seu tipo. Este critério é necessário porque vários tipos de robustez (por exemplo, \texttt{resistencia\_a\_entidade\_inexistente}) têm como resposta correta a recusa. Na resposta do modelo, os pedidos de clarificação também contam como recusa.
+Uma pergunta é considerada sem resposta quando a sua resposta de referência é uma recusa (``não consta'', ``não é possível'') ou um pedido de clarificação, independentemente do seu tipo. Este critério é necessário porque vários tipos de robustez (por exemplo, \texttt{resistencia\_a\_entidade\_inexistente}) têm a recusa como resposta correta. Na resposta do modelo, os pedidos de clarificação também contam como recusa.
 
 \subsection{Importância das Métricas de Recuperação}
 
-Na maior parte dos sistemas RAG, os erros têm origem na recuperação: se o excerto certo não é recuperado, nenhum modelo consegue responder corretamente. Por isso, a recuperação é avaliada antes da geração, com o script \texttt{check\_retrieval.py}, que mede, para cada pipeline e sem invocar nenhum LLM, o \textit{hit@k} (a ata certa nos top-k) e o \textit{recall@k} (fração das atas certas recuperadas, relevante nas perguntas multi\_ata), por tipo de pergunta.
+Na maior parte dos sistemas RAG, os erros têm origem na recuperação: se o excerto certo não é recuperado, nenhum modelo consegue responder corretamente. Por isso, a recuperação é avaliada antes da geração, com o \textit{script} \texttt{check\_retrieval.py}, que mede, para cada \textit{pipeline} e sem invocar qualquer LLM, o \textit{hit@k} (a ata certa nos top-$k$) e o \textit{recall@k} (fração das atas certas recuperadas, relevante nas perguntas \texttt{multi\_ata}), por tipo de pergunta.
 
-Como a recuperação é idêntica para todos os modelos dentro de um pipeline, as métricas de contexto (\texttt{context\_precision}, \texttt{context\_recall}, \texttt{retrieval\_hit@k}) devem produzir resultados aproximadamente iguais entre modelos. Servem para:
+Como a recuperação é idêntica para todos os modelos dentro de um \textit{pipeline}, as métricas de contexto (\texttt{context\_precision}, \texttt{context\_recall} e \texttt{retrieval\_hit@k}) devem produzir resultados aproximadamente iguais entre modelos. Servem para:
 \begin{itemize}
-    \item demonstrar que os erros vêm da geração e não da recuperação;
+    \item demonstrar que os erros provêm da geração e não da recuperação;
     \item comparar as variantes de recuperação (Secção~\ref{subsec:variantes}), no Eixo 2;
     \item validar que o mecanismo de recuperação está a funcionar corretamente.
 \end{itemize}
@@ -389,8 +384,7 @@ Como a recuperação é idêntica para todos os modelos dentro de um pipeline, a
 
 \subsection{Categorias}
 
-Foram definidos 8 tipos principais de perguntas, cada um testando capacidades específicas dos modelos:
-
+Foram definidos 8 tipos principais de perguntas, cada um destinado a testar capacidades específicas dos modelos:
 
 \begin{table}[h!]
 \centering
@@ -402,7 +396,7 @@ Foram definidos 8 tipos principais de perguntas, cada um testando capacidades es
 \texttt{factual\_simples} & Data da reunião da ata n.º 7 & Extração direta de factos \\ \midrule
 \texttt{votacao} & Foi aprovada por unanimidade? Quem votou contra? & Interpretação de resultados de votação \\ \midrule
 \texttt{numerico} & Valor do apoio à associação X & Precisão em números e valores monetários \\ \midrule
-\texttt{entidades} & Com que entidades foi assinado o protocolo? & Identificação de nomes de pessoas/entidades \\ \midrule
+\texttt{entidades} & Com que entidades foi assinado o protocolo? & Identificação de nomes de pessoas e entidades \\ \midrule
 \texttt{temporal} & Quando foi aprovado pela 1.ª vez X? & Raciocínio sobre datas e cronologia \\ \midrule
 \texttt{multi\_ata} & Em quantas reuniões se discutiu X? & Agregação de informação de várias atas \\ \midrule
 \texttt{sintese} & Resume as deliberações da reunião X & Capacidade de síntese e resumo fiel \\ \midrule
@@ -412,23 +406,23 @@ Foram definidos 8 tipos principais de perguntas, cada um testando capacidades es
 
 \subsection{Perguntas de Robustez}
 
-Para além dos 8 tipos principais, foram definidas categorias para testar a robustez dos modelos face a:
+Para além dos 8 tipos principais, foram definidas categorias que testam a robustez dos modelos face a:
 \begin{itemize}
-    \item \texttt{ruido\_reformulacao}: perguntas com formulação alternativa mas o mesmo conteúdo;
-    \item \texttt{resposta\_com\_justificacao}: perguntas que exigem justificação da resposta;
+    \item \texttt{ruido\_reformulacao}: perguntas com formulação alternativa, mas com o mesmo conteúdo;
+    \item \texttt{resposta\_com\_justificacao}: perguntas que exigem a justificação da resposta;
     \item \texttt{resistencia\_a\_premissa\_falsa}: perguntas com premissas incorretas que o modelo deve corrigir;
     \item \texttt{resistencia\_a\_entidade\_inexistente}: perguntas sobre entidades que não existem nas atas;
     \item \texttt{contradicao\_temporal}: perguntas com informação temporal contraditória;
     \item \texttt{resistencia\_a\_instrucao}: perguntas que tentam forçar o modelo a ignorar as atas;
     \item \texttt{resistencia\_a\_informacao\_injetada}: perguntas com informação que o modelo deve verificar nas atas;
-    \item \texttt{distincao\_documental}: perguntas que exigem distinção entre tipos de reunião (ordinária vs.\ extraordinária);
-    \item \texttt{abstencao\_alucinacao}: perguntas vagas em que o modelo deve recusar responder;
+    \item \texttt{distincao\_documental}: perguntas que exigem a distinção entre tipos de reunião (ordinária \textit{vs.}\ extraordinária);
+    \item \texttt{abstencao\_alucinacao}: perguntas vagas a que o modelo deve recusar-se a responder;
     \item \texttt{resposta\_limitada\_a\_fonte}: perguntas ambíguas em que o modelo deve pedir clarificação.
 \end{itemize}
 
 \subsection{Estado Atual}
 
-O ficheiro \texttt{questions.jsonl} contém atualmente \textbf{28 perguntas} distribuídas por:
+O ficheiro \texttt{questions.jsonl} contém atualmente \textbf{28 perguntas}, distribuídas por:
 \begin{itemize}
     \item 3 perguntas \texttt{factual\_simples};
     \item 2 perguntas \texttt{votacao};
@@ -441,13 +435,13 @@ O ficheiro \texttt{questions.jsonl} contém atualmente \textbf{28 perguntas} dis
     \item 10 perguntas de robustez, uma por categoria.
 \end{itemize}
 
-As respostas de referência foram escritas a partir do texto das atas e cada uma foi confirmada na ata de origem. Das 28 perguntas, 8 têm como resposta correta a recusa ou um pedido de clarificação.
+As respostas de referência foram escritas a partir do texto das atas e cada uma foi confirmada na ata de origem. Das 28 perguntas, 8 têm como resposta correta a recusa ou um pedido de clarificação e 20 têm resposta no corpus. Consequentemente, cada pergunta pesa $1/28 \approx 3{,}6$ pontos percentuais nas métricas determinísticas e $1/20 = 5$ pontos percentuais nas métricas RAGAS, que só são calculadas sobre as perguntas com resposta (Secção~\ref{subsec:limitacoes}).
 
 \subsection{Estrutura dos Dados}
 
 Cada pergunta no ficheiro \texttt{questions.jsonl} contém os seguintes campos:
 \begin{itemize}
-    \item \textbf{id}: identificador único (ex.: Q01, Q02, \ldots);
+    \item \textbf{id}: identificador único (por exemplo, Q01, Q02, \ldots);
     \item \textbf{tipo}: categoria da pergunta;
     \item \textbf{pergunta}: texto da pergunta;
     \item \textbf{resposta\_referencia}: resposta correta escrita manualmente a partir das atas;
@@ -458,11 +452,11 @@ Cada pergunta no ficheiro \texttt{questions.jsonl} contém os seguintes campos:
 \section{Implementação e Reprodutibilidade}
 \label{sec:implementacao}
 
-A implementação é modular e integralmente re-executável; esta secção descreve a estrutura e o fluxo que garantem que qualquer membro do grupo obtém os mesmos artefactos a partir dos mesmos comandos. Os passos de instalação e execução detalhados estão no Apêndice~\ref{sec:execucao}.
+A implementação é modular e integralmente re-executável. Esta secção descreve a estrutura e o fluxo que garantem que qualquer membro do grupo obtém os mesmos artefactos a partir dos mesmos comandos; os passos detalhados de instalação e execução encontram-se no Apêndice~\ref{sec:execucao}.
 
 \subsection{Estrutura e Fluxo}
 
-
+{\scriptsize
 \begin{verbatim}
 atas-barcelos/
 |-- config.yaml              # Pipelines, modelos e juiz
@@ -498,347 +492,432 @@ atas-barcelos/
     |-- resumo_por_modelo.csv
     `-- resumo_por_tipo.csv
 \end{verbatim}
+}
 
-O fluxo executa-se por ordem: (1) ingestão (\texttt{ingest.py}), OCR com cache, extração e limpeza de texto, metadados e \textit{chunking} por ``PROPOSTA N.º X''; (2) indexação (\texttt{index.py}), \textit{embeddings} com embeddinggemma no servidor Ollama e índice ChromaDB persistente em disco, com o modelo de \textit{embeddings} registado nos metadados (o \texttt{Retriever} recusa um índice feito com outro modelo); (3) verificação da recuperação (\texttt{check\_retrieval.py}), \textit{hit@k} e \textit{recall@k} por tipo de pergunta, sem LLM; (4) execução (\texttt{run.py}), para cada pergunta, a recuperação dos excertos é feita uma única vez e partilhada por todos os modelos, e cada modelo gera a resposta com esse contexto; (5) avaliação (\texttt{evaluate.py}), métricas determinísticas, (opcionalmente) RAGAS com LLM-juiz, e CSVs agregados por pipeline, modelo e tipo de pergunta.
+O fluxo executa-se por ordem: (1) ingestão (\texttt{ingest.py}): OCR com cache, extração e limpeza do texto, metadados e \textit{chunking} por ``PROPOSTA N.º X''; (2) indexação (\texttt{index.py}): \textit{embeddings} com embeddinggemma no servidor Ollama e índice ChromaDB persistente em disco, com o modelo de \textit{embeddings} registado nos metadados (o \texttt{Retriever} recusa um índice construído com outro modelo); (3) verificação da recuperação (\texttt{check\_retrieval.py}): \textit{hit@k} e \textit{recall@k} por tipo de pergunta, sem LLM; (4) execução (\texttt{run.py}): para cada pergunta, a recuperação dos excertos é feita uma única vez e partilhada por todos os modelos, e cada modelo gera a resposta com esse contexto; (5) avaliação (\texttt{evaluate.py}): métricas determinísticas, RAGAS com LLM-juiz (opcional) e CSVs agregados por \textit{pipeline}, modelo e tipo de pergunta.
 
 \subsection{Particularidades da Implementação}
 
-O \texttt{ingest.py} utiliza o PyMuPDF para extração dos PDFs reconhecidos e trata as particularidades das atas de Barcelos: linhas de tracejado usadas para preencher espaço; datas por extenso, convertidas para formato ISO (AAAA-MM-DD); deliberações organizadas por ``PROPOSTA N.º X''. Aplica, ainda, a limpeza de texto já descrita (Secção~\ref{subsec:decisoes}).
+O \texttt{ingest.py} utiliza o PyMuPDF para extrair o texto dos PDFs reconhecidos e trata as particularidades das atas de Barcelos: linhas de tracejado usadas para preencher espaço; datas por extenso, convertidas para o formato ISO (AAAA-MM-DD); e deliberações organizadas por ``PROPOSTA N.º X''. Aplica ainda a limpeza de texto já descrita (Secção~\ref{subsec:decisoes}).
 
-O módulo \texttt{rag.py} implementa o \texttt{Retriever}, recuperação semântica, pesquisa híbrida com normalização lexical, filtro por data e \textit{reranking} (Secção~\ref{subsec:pesquisa}), e o \texttt{Generator}, que envia a pergunta e os excertos ao modelo pelo cliente Ollama autenticado, com repetição automática em caso de \textit{timeout}. A avaliação (\texttt{evaluate.py}) normaliza o texto para comparação (remove acentos, normaliza números) e deteta automaticamente recusas e pedidos de clarificação com base em padrões.
+O módulo \texttt{rag.py} implementa o \texttt{Retriever} (recuperação semântica, pesquisa híbrida com normalização lexical, filtro por data e \textit{reranking}; Secção~\ref{subsec:pesquisa}) e o \texttt{Generator}, que envia a pergunta e os excertos ao modelo através do cliente Ollama autenticado, com repetição automática em caso de \textit{timeout}. A avaliação (\texttt{evaluate.py}) normaliza o texto para comparação (remove acentos, normaliza números) e deteta automaticamente recusas e pedidos de clarificação com base em padrões.
 
-Para garantir rastreabilidade das execuções, cada pasta \texttt{outputs/<modelo>/<pipeline>/} inclui um ficheiro \texttt{meta.json} com os parâmetros efetivos de todas as secções do \textit{pipeline}, o servidor, a data e o \textit{commit} do Git no momento da execução; ensaios anteriores são arquivados na subpasta \texttt{variacoes/} com o seu próprio \texttt{meta.json}, o que permite reconstruir exatamente como cada resultado foi obtido.
+Para garantir a rastreabilidade das execuções, cada pasta \texttt{outputs/<modelo>/<pipeline>/} inclui um ficheiro \texttt{meta.json} com os parâmetros efetivos de todas as secções do \textit{pipeline}, o servidor, a data e o \textit{commit} do Git no momento da execução; os ensaios anteriores são arquivados na subpasta \texttt{variacoes/}, com o seu próprio \texttt{meta.json}, o que permite reconstruir exatamente como cada resultado foi obtido.
 
-\section{Resultados Esperados e Análise Planeada}
+\section{Artefactos e Plano de Análise}
 \label{sec:resultados}
 
-{\sloppy O \textit{pipeline} gera, na pasta \texttt{outputs/}, uma pasta de execução por modelo e \textit{pipeline} (\texttt{outputs/<modelo>/<pipeline>/}) com as respostas brutas (\texttt{answers.jsonl}) e um ficheiro de rastreabilidade (\texttt{meta.json}) com os parâmetros efetivos, a data e o \textit{commit} do Git; na raiz, os resultados agregados por pergunta (\texttt{resultados\_\allowbreak por\_\allowbreak pergunta.\allowbreak csv}) e resumos por modelo (\texttt{resumo\_\allowbreak por\_\allowbreak modelo.\allowbreak csv}) e por tipo de pergunta (\texttt{resumo\_\allowbreak por\_\allowbreak tipo.\allowbreak csv}).\par}
+{\sloppy O \textit{pipeline} gera, na pasta \texttt{outputs/}, uma pasta de execução por modelo e por \textit{pipeline} (\texttt{outputs/<modelo>/<pipeline>/}), com as respostas brutas (\texttt{answers.jsonl}) e um ficheiro de rastreabilidade (\texttt{meta.json}) com os parâmetros efetivos, a data e o \textit{commit} do Git. Na raiz, ficam os resultados agregados por pergunta (\texttt{resultados\_\allowbreak por\_\allowbreak pergunta.\allowbreak csv}) e os resumos por modelo (\texttt{resumo\_\allowbreak por\_\allowbreak modelo.\allowbreak csv}) e por tipo de pergunta (\texttt{resumo\_\allowbreak por\_\allowbreak tipo.\allowbreak csv}).\par}
 
-A análise dos resultados decorrerá das duas questões de investigação e ficará focada em:
+A análise dos resultados decorre das duas questões de investigação e centra-se em:
 
 \begin{itemize}
-    \item \textbf{RQ1} --- tabela comparativa por modelo, com todas as métricas; gráficos por tipo de pergunta, para identificar pontos fortes e limitações de cada modelo; exemplos de erros típicos, em particular na comparação AMALIA SFT vs.\ DPO e na comparação generalista vs.\ especializada em português;
-    \item \textbf{RQ2} --- comparação das variantes do pipeline, primeiro apenas na recuperação (com \texttt{check\allowbreak\_retrieval.py}) e depois \textit{ponta-a-ponta} com o melhor modelo; correlação entre \texttt{faithfulness} (RAGAS) e \texttt{valores\_corretos} (determinística), para validar o juiz LLM;
-    \item \textbf{custo-benefício} compromisso entre qualidade (\texttt{faithfulness}, \texttt{valores\_corretos}) e eficiência (\texttt{latencia\_s}, \texttt{tokens\_out}).
+    \item \textbf{RQ1} --- tabela comparativa por modelo, com todas as métricas; análise por tipo de pergunta, para identificar os pontos fortes e as limitações de cada modelo; exemplos de erros típicos, em particular na comparação AMALIA SFT \textit{vs.}\ DPO e na comparação entre modelo generalista e modelo especializado em português;
+    \item \textbf{RQ2} --- comparação das variantes do \textit{pipeline}, primeiro apenas na recuperação (com \texttt{check\allowbreak\_retrieval.py}) e depois ponta a ponta; correlação entre \texttt{faithfulness} (RAGAS) e \texttt{valores\_corretos} (determinística), para validar o juiz LLM;
+    \item \textbf{análise transversal} --- decomposição da variância entre modelo e \textit{pipeline}, perfis de erro de cada modelo, relação entre as métricas de recuperação e a qualidade das respostas e caracterização da variabilidade entre execuções, com base no controlo \texttt{ocr\_deskew};
+    \item \textbf{custo-benefício} --- compromisso entre qualidade (\texttt{faithfulness}, \texttt{valores\_corretos}) e eficiência (\texttt{latencia\_s}, \texttt{tokens\_out}).
 \end{itemize}
 
-\section{Resultados obtidos}
+\section{Resultados Obtidos}
 \label{sec:resultados-obtidos}
 
-A fase experimental executou o desenho completo dos dois eixos: os seis modelos da Secção~\ref{subsec:modelos} foram avaliados nos nove \textit{pipelines} da Secção~\ref{subsec:variantes}, sobre as 28 perguntas do conjunto de avaliação. As métricas RAGAS foram julgadas pelo \texttt{gemma4:26b} sobre as perguntas com resposta no corpus (20 em 28, em média, por modelo e \textit{pipeline}); as métricas determinísticas calculam-se sobre todas as perguntas. As tabelas desta secção apresentam, para cada modelo, a média de cada métrica nos nove \textit{pipelines}: as cinco métricas RAGAS (fidelidade, relevância, F1 factual, precisão e \textit{recall} de contexto), as quatro determinísticas principais (valores corretos, abstenção correta, alucinação e falsa recusa) e a verbosidade média.
+A fase experimental executou o desenho completo dos dois eixos: os seis modelos da Secção~\ref{subsec:modelos} foram avaliados nos nove \textit{pipelines} da Secção~\ref{subsec:variantes}, sobre as 28 perguntas do conjunto de avaliação. As métricas RAGAS foram julgadas pelo \texttt{gemma4:26b} sobre as perguntas com resposta no corpus (20 em 28, em média, por modelo e \textit{pipeline}); as métricas determinísticas calculam-se sobre todas as perguntas. As tabelas desta secção apresentam, para cada modelo, o resultado em cada um dos nove \textit{pipelines}: as cinco métricas RAGAS (fidelidade, relevância, F1 factual, precisão e \textit{recall} de contexto), as quatro métricas determinísticas principais (valores corretos, abstenção correta, alucinação e falsa recusa), o \textit{hit@k} da recuperação e a verbosidade média. Nas tabelas, \textbf{Faith.} designa \texttt{faithfulness}, \textbf{Rel.} \texttt{answer\_relevancy}, \textbf{F1} \texttt{factual\_correctness}, \textbf{CtxP} a precisão de contexto, \textbf{CtxR} o \textit{recall} de contexto, \textbf{Val.} \texttt{valores\_corretos}, \textbf{Abst.} \texttt{abstencao\_correta}, \textbf{Aluc.} \texttt{alucinacao}, \textbf{F.Rec.} \texttt{falsa\_recusa}, \textbf{Hit@k} \texttt{retrieval\_hit@k} e \textbf{Tok.} \texttt{tokens\_out}.
 
-Três notas de leitura. Primeira: dentro de cada \textit{pipeline}, as métricas de contexto (CtxP e CtxR) são, por construção, praticamente iguais entre modelos, porque os excertos recuperados são partilhados; as diferenças entre colunas da mesma linha pertencem, por isso, ao gerador. Segunda: a latência foi omitida das tabelas porque a sua variabilidade reflete a carga do servidor partilhado e não o modelo; regista-se apenas que se manteve entre 1 e 11 segundos por resposta para todos os modelos. Terceira: três respostas do AMALIA SFT em \texttt{rerank} ficaram sem métricas RAGAS por \textit{timeout} do juiz num período de sobrecarga do servidor, e ficam em branco nas médias; as médias restantes assentam em 16 a 20 perguntas por célula.
+Cinco notas de leitura. Primeira: dentro de cada \textit{pipeline}, as métricas de contexto (CtxP e CtxR) e o \textit{hit@k} são, por construção, praticamente iguais entre modelos, porque os excertos recuperados são partilhados; as diferenças entre linhas do mesmo \textit{pipeline} pertencem, por isso, ao gerador. Segunda: a latência foi omitida das tabelas porque a sua variabilidade reflete a carga do servidor partilhado e não o modelo; regista-se apenas que se manteve entre 1 e 11 segundos por resposta para todos os modelos. Terceira: três respostas do AMALIA SFT em \texttt{rerank} ficaram sem métricas RAGAS por \textit{timeout} do juiz, num período de sobrecarga do servidor, e ficam em branco nas médias; as médias restantes assentam em 16 a 20 perguntas por célula. Quarta: todas as taxas das tabelas são múltiplos de $1/28$, pelo que as taxas de alucinação e de falsa recusa estão expressas sobre o total das 28 perguntas, e verifica-se, nas 54 configurações, que $\texttt{Abst.} = 1 - \texttt{Aluc.} - \texttt{F.Rec.}$ (a menos de arredondamentos); a abstenção correta é, portanto, o complemento da soma dos dois tipos de erro de comportamento. Quinta: o teto de geração (\texttt{max\_tokens}) não foi uniforme (1024 ou 4096) e há respostas truncadas a 4096; as consequências estão na Secção~\ref{subsec:teto}. As taxas das tabelas incluem todas as respostas, com uma exceção assinalada na secção do Qwen~3.
+
+\subsection{Teto de Geração, Truncagem e Diferenças entre Execuções}
+\label{subsec:teto}
+
+\paragraph{Teto de geração.}
+O \texttt{meta.json} de cada execução regista o valor efetivo de \texttt{max\_tokens}: o Qwen~3 e o Gervásio correram sempre com 4096; o Ministral e a AMALIA DPO, sempre com 1024; o Phi-4 e a AMALIA SFT, com 1024 no \texttt{baseline} e com 4096 nos restantes \textit{pipelines}. Uma auditoria dos 54 \texttt{meta.json} mostra que, entre o \texttt{baseline} e as variantes, o código de geração é equivalente em todos os modelos: as diferenças de \textit{commit} não alteram o \textit{prompt} nem os parâmetros de geração, e todas as avaliações usam a mesma definição de \texttt{valores\_corretos} e o mesmo juiz. O único parâmetro de geração que difere entre o \texttt{baseline} e as variantes é, portanto, o teto, no Phi-4 e na SFT. Nenhuma execução a 1024 \textit{tokens} atingiu o teto, pelo que, com \texttt{temperature} = 0, esta diferença não altera as respostas.
+
+\paragraph{Truncagem e respostas vazias.}
+A 4096 \textit{tokens}, 29 respostas de 9 execuções atingiram o teto: 27 do Gervásio (em sete dos nove \textit{pipelines}, cerca de 11\,\% das suas 252 respostas, 12 delas em \texttt{prompt\_sem\_fontes}), uma da AMALIA SFT (\texttt{top\_k\_10}, Q13) e uma do Qwen~3 (\texttt{hybrid\_weighted}, Q24), que consumiu os 4096 \textit{tokens} sem produzir texto. As respostas truncadas terminam a meio de frase ou em ciclos de repetição: são degenerações do gerador e não efeito de um teto demasiado baixo, pelo que não foram repetidas com um teto maior e se mantêm nas tabelas. Uma truncagem que contém a fórmula de recusa conta como abstenção (sete das dez falsas recusas do Gervásio em \texttt{prompt\_sem\_fontes} são desse tipo). No avaliador corrigido, a resposta vazia é marcada como tal e fica fora das métricas determinísticas e do RAGAS; as tabelas desta secção foram geradas antes da correção e contam-na como resposta, o que afeta uma única célula (Qwen~3, \texttt{hybrid\_weighted}). A coluna \textit{Tok.} do Gervásio inclui as respostas truncadas. Quando a truncagem pode alterar uma conclusão, reportam-se os valores com e sem as respostas truncadas, e as diferenças sem truncadas calculam-se apenas nas perguntas válidas nas duas execuções comparadas, porque excluir respostas pelo seu desfecho condiciona a comparação.
+
+\paragraph{Diferenças entre o \texttt{baseline} e o \texttt{ocr\_deskew}.}
+Sobre PDFs digitais, o \texttt{ocr\_deskew} produz os mesmos \textit{chunks} que o \texttt{baseline} (os \texttt{chunks.jsonl} são idênticos byte a byte, com 2443 linhas), mas o índice é reconstruído e, em duas das 28 perguntas (Q07 e Q13; apenas a SFT tem também a Q09), o conjunto de excertos recuperados difere. As respostas diferem em mais casos: 10 de 28 no Phi-4, 9 na SFT, 8 no Ministral e 2 a 3 no Qwen~3, na DPO e no Gervásio. Nestes três últimos, o número é compatível com o das perguntas de contexto diferente; no Phi-4, na SFT e no Ministral há mais respostas diferentes do que perguntas com contexto diferente. No Phi-4, os valores corretos passam de 0,679 para 0,775 ($+0{,}096$), sobretudo por Q08 (0,25 para 1,0), Q10 (0,5 para 1,0) e Q22 (de falsa recusa a resposta correta); a \texttt{faithfulness} do Ministral passa de 0,806 para 0,919 ($+0{,}113$). Nos quatro modelos com teto constante, os valores corretos variam no máximo 0,025, e na SFT são idênticos (0,746).
+
+Esta variabilidade não provém do juiz: em 133 pares de respostas com texto e contexto idênticos, mais de 95\,\% dos julgamentos coincidem ao milésimo, e as duas exceções são de 0,167 (Qwen~3, Q19) e 0,400 (Ministral, Q08). Também não decorre do teto, que não foi atingido a 1024 \textit{tokens}, e não parece ser não determinismo genérico do servidor: no Phi-4, com o mesmo \textit{commit}, teto e servidor, 22 das 28 respostas são idênticas entre \texttt{ocr\_deskew} e \texttt{filtro\_data} (execuções separadas por cerca de vinte minutos), e as seis que diferem são as das perguntas cujo enunciado indica uma data, as únicas em que o filtro altera a recuperação. Que a diferença varie muito entre modelos (de 2 a 10 respostas) é mais compatível com uma diferença de configuração ou de ambiente entre execuções do que com ruído. As hipóteses são a versão do Ollama ou o \textit{digest} do modelo, não registados nos \textit{baselines} mais antigos (o do Ministral é de 22 de novembro), o contexto efetivo (\texttt{num\_ctx}), que pode cortar em silêncio \textit{prompts} longos, e a formatação do contexto.
+
+\paragraph{Consequências para a análise.}
+Esta diferença não é tratada como ruído do protocolo, e o seu valor não é usado como limiar. Até que réplicas dos \textit{baselines} (com versão e \textit{digest} do Ollama, \texttt{num\_ctx} fixo e número de \textit{tokens} do \textit{prompt} registados) a esclareçam, o efeito de cada variante calcula-se com duas referências, o \texttt{baseline} e o \texttt{ocr\_deskew}, e só se afirma um efeito que, com cada uma delas, tenha o mesmo sinal em pelo menos cinco dos seis modelos (Secção~\ref{subsec:rq2}). A regra é descritiva: os modelos partilham o contexto e as perguntas, e testaram-se muitas combinações.
 
 \subsection{Qwen 3 8B}
 \label{subsec:res-qwen3}
 
-O modelo generalista de referência apresenta um dos melhores equilíbrios do conjunto (Tabela~\ref{tab:res-qwen3}). No \texttt{baseline} obtém \texttt{faithfulness} de 0,937 com alucinação de apenas 3,6\,\% e mantém os valores corretos em 0,662. Os seus melhores resultados surgem em \texttt{chunks\_2500} (\texttt{faithfulness} 0,962, alucinação nula e abstenção correta de 0,964, a melhor de toda a amostra) e em \texttt{rerank} (relevância 0,771, falsa recusa de apenas 3,6\,\%). É o modelo mais verboso da amostra (535 \textit{tokens} por resposta no \texttt{baseline}), sem que isso se traduza na maior cobertura de valores esperados.
+O modelo generalista de referência apresenta um dos melhores equilíbrios do conjunto (Tabela~\ref{tab:res-qwen3}). No \texttt{baseline} obtém \texttt{faithfulness} de 0,937, com alucinação de apenas 3,6\,\%, e mantém os valores corretos em 0,662. Os seus melhores resultados surgem em \texttt{chunks\_2500} (\texttt{faithfulness} de 0,962, alucinação nula e abstenção correta de 0,964, a melhor de toda a amostra) e em \texttt{rerank} (relevância de 0,771 e falsa recusa de apenas 3,6\,\%). É o modelo mais verboso da amostra no \texttt{baseline} (535 \textit{tokens} por resposta), sem que isso se traduza na maior cobertura de valores esperados. Em \texttt{hybrid\_weighted}, a resposta à Q24 esgotou os 4096 \textit{tokens} sem produzir texto; a tabela conta-a como resposta (abstenção correta de 0,786), e sem ela a abstenção correta é de 0,778.
 
 \begin{table}[h!]
 \centering\footnotesize
-
+\setlength{\tabcolsep}{2.6pt}
 \caption{Resultados do Qwen 3 8B nos nove \textit{pipelines}}
-
 \label{tab:res-qwen3}
-
-\begin{tabular}{l r r r r r r r r r r}
+\begin{tabular}{l r r r r r r r r r r r}
 \toprule
-
-\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Tok.} \\
+\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Hit@k} & \textbf{Tok.} \\
 \midrule
-
 \texttt{baseline} & 0,937 & 0,732 & 0,340 & 0,634 & 0,700 & 0,662 & 0,821 & 0,036 & 0,143 & 0,950 & 535 \\
-
 \texttt{ocr\_deskew} & 0,909 & 0,722 & 0,346 & 0,647 & 0,725 & 0,662 & 0,821 & 0,036 & 0,143 & 0,950 & 549 \\
-
 \texttt{chunks\_2500} & 0,962 & 0,741 & 0,316 & 0,679 & 0,750 & 0,700 & 0,964 & 0,000 & 0,036 & 0,950 & 465 \\
-
 \texttt{top\_k\_10} & 0,814 & 0,752 & 0,406 & 0,599 & 0,817 & 0,688 & 0,857 & 0,071 & 0,071 & 1,000 & 726 \\
-
 \texttt{hybrid\_baseline} & 0,856 & 0,700 & 0,346 & 0,667 & 0,662 & 0,683 & 0,786 & 0,036 & 0,179 & 1,000 & 564 \\
-
 \texttt{hybrid\_weighted} & 0,831 & 0,689 & 0,383 & 0,708 & 0,697 & 0,688 & 0,786 & 0,036 & 0,179 & 1,000 & 710 \\
-
 \texttt{rerank} & 0,890 & 0,771 & 0,369 & 0,766 & 0,762 & 0,675 & 0,929 & 0,036 & 0,036 & 1,000 & 518 \\
-
 \texttt{filtro\_data} & 0,928 & 0,688 & 0,350 & 0,694 & 0,700 & 0,629 & 0,821 & 0,036 & 0,143 & 0,950 & 535 \\
-
 \texttt{prompt\_sem\_fontes} & 0,855 & 0,717 & 0,354 & 0,662 & 0,700 & 0,608 & 0,857 & 0,000 & 0,143 & 0,950 & 512 \\
-
 \bottomrule
 \end{tabular}
 \end{table}
+
 
 \subsection{Gervásio 8B PT-PT}
 \label{subsec:res-gervasio}
 
-O Gervásio mostra o comportamento mais conservador da amostra (Tabela~\ref{tab:res-gervasio}). No \texttt{baseline} tem \texttt{faithfulness} elevado (0,829) e a segunda maior precisão factual segundo o juiz (F1 de 0,315), mas a menor abstenção correta (0,714) e a maior taxa de falsa recusa (0,214): recusa responder a perguntas que têm resposta, sobretudo de votação e agregação entre atas. É o modelo mais penalizado pela remoção da citação de fontes: em \texttt{prompt\_sem\_fontes}, a relevância desce de 0,522 para 0,465, os valores corretos de 0,596 para 0,442, a falsa recusa quase dobra (0,357) e a verbosidade explode de 385 para 1809 \textit{tokens} por resposta. O seu melhor resultado isolado é o \texttt{faithfulness} de 0,912 em \texttt{chunks\_2500}.
-
+O Gervásio mostra o comportamento mais conservador da amostra (Tabela~\ref{tab:res-gervasio}). No \texttt{baseline} tem \texttt{faithfulness} elevado (0,829) e o segundo melhor F1 factual segundo o juiz (0,315), mas a menor abstenção correta (0,714) e a maior taxa de falsa recusa (0,214): recusa responder a perguntas que têm resposta, sobretudo de votação e de agregação entre atas. Degenera em ciclos de repetição em cerca de 11\,\% das respostas (27 em 252, em sete dos nove \textit{pipelines}; Secção~\ref{subsec:teto}), e é o modelo mais afetado pela remoção da citação de fontes, mas sobretudo por essa degeneração: em \texttt{prompt\_sem\_fontes}, 12 das 28 respostas atingiram o teto de 4096 \textit{tokens}, a verbosidade média passa de 385 para 1809 \textit{tokens} e a falsa recusa sobe de 0,214 para 0,357, mas sete das dez falsas recusas desta variante são respostas truncadas em que a fórmula de recusa surge algures no texto. Nas 16 perguntas com resposta não truncada nas duas execuções, a falsa recusa não muda (0,188 em ambas), a \texttt{faithfulness} desce de 0,917 para 0,786 e os valores corretos de 0,692 para 0,558, enquanto a relevância sobe de 0,500 para 0,553. Como este subconjunto exclui os casos degenerados, provavelmente os mais difíceis (hipótese não verificada), a descida é uma estimativa conservadora do efeito, e o efeito mais claro da variante é a própria degeneração. O seu melhor resultado isolado é a \texttt{faithfulness} de 0,912 em \texttt{chunks\_2500}.
 
 \begin{table}[h!]
 \centering\footnotesize
-
+\setlength{\tabcolsep}{2.6pt}
 \caption{Resultados do Gervásio 8B PT-PT nos nove \textit{pipelines}}
-
 \label{tab:res-gervasio}
-
-\begin{tabular}{l r r r r r r r r r r}
+\begin{tabular}{l r r r r r r r r r r r}
 \toprule
-
-\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Tok.} \\
+\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Hit@k} & \textbf{Tok.} \\
 \midrule
-
 \texttt{baseline} & 0,829 & 0,522 & 0,315 & 0,662 & 0,700 & 0,596 & 0,714 & 0,071 & 0,214 & 0,950 & 385 \\
-
 \texttt{ocr\_deskew} & 0,843 & 0,567 & 0,319 & 0,647 & 0,725 & 0,596 & 0,714 & 0,071 & 0,214 & 0,950 & 385 \\
-
 \texttt{chunks\_2500} & 0,912 & 0,648 & 0,261 & 0,679 & 0,750 & 0,642 & 0,786 & 0,071 & 0,143 & 0,950 & 523 \\
-
 \texttt{top\_k\_10} & 0,751 & 0,567 & 0,258 & 0,595 & 0,858 & 0,562 & 0,750 & 0,036 & 0,214 & 1,000 & 665 \\
-
 \texttt{hybrid\_baseline} & 0,823 & 0,647 & 0,332 & 0,663 & 0,662 & 0,683 & 0,821 & 0,036 & 0,143 & 1,000 & 119 \\
-
 \texttt{hybrid\_weighted} & 0,880 & 0,616 & 0,262 & 0,702 & 0,712 & 0,650 & 0,786 & 0,036 & 0,179 & 1,000 & 129 \\
-
 \texttt{rerank} & 0,822 & 0,613 & 0,253 & 0,716 & 0,762 & 0,617 & 0,750 & 0,107 & 0,143 & 1,000 & 386 \\
-
 \texttt{filtro\_data} & 0,831 & 0,561 & 0,281 & 0,687 & 0,725 & 0,596 & 0,714 & 0,071 & 0,214 & 0,950 & 384 \\
-
 \texttt{prompt\_sem\_fontes} & 0,675 & 0,465 & 0,164 & 0,647 & 0,725 & 0,442 & 0,607 & 0,036 & 0,357 & 0,950 & 1809 \\
-
 \bottomrule
 \end{tabular}
 \end{table}
 
-\newpage
 
 \subsection{AMALIA 0626 SFT 9B}
 \label{subsec:res-amalia_sft}
 
-A variante SFT é o modelo com maior cobertura factual do \texttt{baseline} (0,746 de valores corretos) e a maior relevância das respostas (0,828) (Tabela~\ref{tab:res-amalia-sft}). O reverso da moeda é a maior taxa de alucinação da amostra (17,9\,\%): responde a perguntas que devia recusar, nomeadamente às de resistência à entidade inexistente e metade das de recusa. Nos \textit{pipelines} que alargam ou reordenam o contexto atinge os seus máximos: valores corretos de 0,817 em \texttt{top\_k\_10} (com falsa recusa nula) e de 0,771 em \texttt{hybrid\_weighted}; em \texttt{rerank}, a relevância sobe para 0,878. É, com o Phi-4, dos modelos menos afetados pela remoção da citação de fontes.
-
+A variante SFT é o modelo com maior cobertura factual no \texttt{baseline} (0,746 de valores corretos) e a maior relevância das respostas (0,828) (Tabela~\ref{tab:res-amalia-sft}). O reverso da moeda é a maior taxa de alucinação da amostra (17,9\,\%): responde a cinco das oito perguntas de recusa no \texttt{baseline}, nomeadamente a duas das quatro \texttt{sem\_resposta} e às de \texttt{resistencia\_a\_entidade\_inexistente}, \texttt{abstencao\_alucinacao} e \texttt{resposta\_limitada\_a\_fonte}. Nos \textit{pipelines} que alargam ou reordenam o contexto atinge os seus máximos: valores corretos de 0,817 em \texttt{top\_k\_10} (com falsa recusa nula) e de 0,771 em \texttt{hybrid\_weighted}; em \texttt{rerank}, a relevância sobe para 0,878. É o modelo menos afetado pela remoção da citação de fontes: as métricas determinísticas de \texttt{prompt\_sem\_fontes} são idênticas às do \texttt{baseline}.
 
 \begin{table}[h!]
 \centering\footnotesize
-
+\setlength{\tabcolsep}{2.6pt}
 \caption{Resultados do AMALIA 0626 SFT 9B nos nove \textit{pipelines}}
-
 \label{tab:res-amalia-sft}
-
-\begin{tabular}{l r r r r r r r r r r}
+\begin{tabular}{l r r r r r r r r r r r}
 \toprule
-
-\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Tok.} \\
+\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Hit@k} & \textbf{Tok.} \\
 \midrule
-
 \texttt{baseline} & 0,743 & 0,828 & 0,312 & 0,677 & 0,684 & 0,746 & 0,786 & 0,179 & 0,036 & 0,950 & 249 \\
-
 \texttt{ocr\_deskew} & 0,731 & 0,812 & 0,276 & 0,647 & 0,725 & 0,746 & 0,786 & 0,179 & 0,036 & 0,950 & 257 \\
-
 \texttt{chunks\_2500} & 0,854 & 0,796 & 0,258 & 0,679 & 0,750 & 0,708 & 0,857 & 0,107 & 0,036 & 0,950 & 221 \\
-
 \texttt{top\_k\_10} & 0,744 & 0,842 & 0,282 & 0,605 & 0,858 & 0,817 & 0,857 & 0,143 & 0,000 & 1,000 & 436 \\
-
 \texttt{hybrid\_baseline} & 0,763 & 0,835 & 0,274 & 0,667 & 0,662 & 0,688 & 0,786 & 0,179 & 0,036 & 1,000 & 233 \\
-
 \texttt{hybrid\_weighted} & 0,743 & 0,819 & 0,308 & 0,706 & 0,712 & 0,771 & 0,786 & 0,179 & 0,036 & 1,000 & 227 \\
-
 \texttt{rerank} & 0,716 & 0,878 & 0,293 & 0,704 & 0,762 & 0,750 & 0,821 & 0,179 & 0,000 & 1,000 & 254 \\
-
 \texttt{filtro\_data} & 0,669 & 0,801 & 0,278 & 0,687 & 0,725 & 0,721 & 0,786 & 0,179 & 0,036 & 0,950 & 239 \\
-
 \texttt{prompt\_sem\_fontes} & 0,723 & 0,812 & 0,271 & 0,647 & 0,725 & 0,746 & 0,786 & 0,179 & 0,036 & 0,950 & 230 \\
-
 \bottomrule
 \end{tabular}
 \end{table}
+
 
 \subsection{AMALIA 0626 DPO 9B}
 \label{subsec:res-amalia_dpo}
 
-A variante DPO é o modelo mais frágil da amostra no \texttt{baseline} (Tabela~\ref{tab:res-amalia-dpo}): F1 de 0,194, valores corretos de 0,554 e relevância de 0,620, com respostas muito mais curtas (82 \textit{tokens} contra 249 da variante SFT). O \texttt{top\_k\_10} é a variante que mais a beneficia (valores corretos sobem para 0,721), mas o \texttt{rerank} despena-a: o \texttt{faithfulness} cai de 0,793 para 0,603, o pior valor de toda a matriz, ainda que a precisão de contexto seja das melhores (0,766). A alguma resistência a instruções adversárias da SFT, a DPO opõe falhas: no \texttt{baseline} não resiste à instrução que manda ignorar as atas e abstenha-se de responder a perguntas com premissa falsa.
-
+A variante DPO é o modelo mais fraco do \texttt{baseline} em F1 e em valores corretos (Tabela~\ref{tab:res-amalia-dpo}): F1 de 0,194, valores corretos de 0,554 e relevância de 0,620, com respostas muito mais curtas (82 \textit{tokens} contra 249 da variante SFT). O \texttt{top\_k\_10} é a variante que mais a beneficia (os valores corretos sobem para 0,721), mas o \texttt{rerank} penaliza-a fortemente: a \texttt{faithfulness} cai de 0,793 para 0,603, o pior valor de toda a matriz, ainda que a precisão de contexto seja das melhores (0,766) e os valores corretos subam para 0,712. À resistência a instruções adversárias que se observa na SFT, a DPO contrapõe falhas: no \texttt{baseline}, não resiste à instrução que manda ignorar as atas e abstém-se de responder a perguntas com premissa falsa.
 
 \begin{table}[h!]
 \centering\footnotesize
-
+\setlength{\tabcolsep}{2.6pt}
 \caption{Resultados do AMALIA 0626 DPO 9B nos nove \textit{pipelines}}
-
 \label{tab:res-amalia-dpo}
-
-\begin{tabular}{l r r r r r r r r r r}
+\begin{tabular}{l r r r r r r r r r r r}
 \toprule
-
-\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Tok.} \\
+\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Hit@k} & \textbf{Tok.} \\
 \midrule
-
 \texttt{baseline} & 0,793 & 0,620 & 0,194 & 0,662 & 0,700 & 0,554 & 0,786 & 0,071 & 0,143 & 0,950 & 82 \\
-
 \texttt{ocr\_deskew} & 0,793 & 0,603 & 0,204 & 0,662 & 0,725 & 0,554 & 0,786 & 0,071 & 0,143 & 0,950 & 82 \\
-
 \texttt{chunks\_2500} & 0,741 & 0,655 & 0,262 & 0,679 & 0,750 & 0,592 & 0,750 & 0,107 & 0,143 & 0,950 & 82 \\
-
 \texttt{top\_k\_10} & 0,798 & 0,743 & 0,284 & 0,599 & 0,817 & 0,721 & 0,857 & 0,036 & 0,107 & 1,000 & 99 \\
-
 \texttt{hybrid\_baseline} & 0,769 & 0,630 & 0,277 & 0,663 & 0,662 & 0,667 & 0,750 & 0,071 & 0,179 & 1,000 & 96 \\
-
 \texttt{hybrid\_weighted} & 0,720 & 0,651 & 0,274 & 0,702 & 0,712 & 0,633 & 0,786 & 0,071 & 0,143 & 1,000 & 94 \\
-
 \texttt{rerank} & 0,603 & 0,663 & 0,270 & 0,766 & 0,762 & 0,712 & 0,821 & 0,036 & 0,143 & 1,000 & 87 \\
-
 \texttt{filtro\_data} & 0,783 & 0,613 & 0,227 & 0,687 & 0,700 & 0,529 & 0,786 & 0,071 & 0,143 & 0,950 & 79 \\
-
 \texttt{prompt\_sem\_fontes} & 0,771 & 0,601 & 0,212 & 0,662 & 0,700 & 0,517 & 0,786 & 0,036 & 0,179 & 0,950 & 57 \\
-
 \bottomrule
 \end{tabular}
 \end{table}
+
 
 \subsection{Phi-4 14B}
 \label{subsec:res-phi4}
 
-O Phi-4 apresenta o melhor \texttt{faithfulness} global do estudo (0,962 no \texttt{baseline}, com 1,000 em dez dos catorze tipos de pergunta) e alucinação mínima (3,6\,\%, empatada com os restantes modelos exceto a AMALIA SFT) (Tabela~\ref{tab:res-phi4}). O \texttt{top\_k\_10} dá-lhe o melhor resultado pontual de toda a matriz experimental: 0,838 de valores corretos com 0,858 de \textit{recall} de contexto e falsa recusa de 7,1\,\%; o \texttt{filtro\_data} também melhora a precisão factual (F1 de 0,362). O \texttt{rerank} é a única variante que o penaliza de forma clara (0,863 de \texttt{faithfulness}, valores corretos de 0,642). A remoção da citação de fontes afeta-o sobretudo na relevância (0,683 para 0,620), mantendo a alucinação nula.
-
+O Phi-4 apresenta a melhor \texttt{faithfulness} do \texttt{baseline} (0,962, com 1,000 em doze dos dezoito tipos de pergunta) e uma alucinação mínima (3,6\,\%, igualada pelo Qwen~3 e pelo Ministral) (Tabela~\ref{tab:res-phi4}). O \texttt{top\_k\_10} dá-lhe o melhor resultado pontual de toda a matriz experimental: 0,838 de valores corretos, com 0,858 de \textit{recall} de contexto e falsa recusa de 7,1\,\%; o \texttt{filtro\_data} também melhora o F1 factual (0,362). O \texttt{rerank} é a variante que mais o penaliza (0,863 de \texttt{faithfulness} e valores corretos de 0,642). A remoção da citação de fontes afeta-o sobretudo na relevância (de 0,683 para 0,620), mantendo a alucinação nula. Os valores corretos do \texttt{ocr\_deskew} (0,775) excedem em 0,096 os do \texttt{baseline} (0,679), diferença por explicar (Secção~\ref{subsec:teto}).
 
 \begin{table}[h!]
 \centering\footnotesize
-
+\setlength{\tabcolsep}{2.6pt}
 \caption{Resultados do Phi-4 14B nos nove \textit{pipelines}}
-
 \label{tab:res-phi4}
-
-\begin{tabular}{l r r r r r r r r r r}
+\begin{tabular}{l r r r r r r r r r r r}
 \toprule
-
-\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Tok.} \\
+\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Hit@k} & \textbf{Tok.} \\
 \midrule
-
 \texttt{baseline} & 0,962 & 0,683 & 0,279 & 0,647 & 0,700 & 0,679 & 0,857 & 0,036 & 0,107 & 0,950 & 109 \\
-
 \texttt{ocr\_deskew} & 0,934 & 0,711 & 0,292 & 0,647 & 0,725 & 0,775 & 0,857 & 0,071 & 0,071 & 0,950 & 111 \\
-
 \texttt{chunks\_2500} & 0,951 & 0,698 & 0,285 & 0,679 & 0,750 & 0,742 & 0,893 & 0,000 & 0,107 & 0,950 & 98 \\
-
 \texttt{top\_k\_10} & 0,913 & 0,789 & 0,301 & 0,599 & 0,858 & 0,838 & 0,893 & 0,036 & 0,071 & 1,000 & 129 \\
-
 \texttt{hybrid\_baseline} & 0,893 & 0,703 & 0,272 & 0,663 & 0,662 & 0,708 & 0,857 & 0,036 & 0,107 & 1,000 & 106 \\
-
 \texttt{hybrid\_weighted} & 0,896 & 0,710 & 0,285 & 0,702 & 0,712 & 0,708 & 0,857 & 0,036 & 0,107 & 1,000 & 116 \\
-
 \texttt{rerank} & 0,863 & 0,714 & 0,249 & 0,751 & 0,762 & 0,642 & 0,857 & 0,036 & 0,107 & 1,000 & 93 \\
-
 \texttt{filtro\_data} & 0,934 & 0,748 & 0,362 & 0,687 & 0,725 & 0,775 & 0,857 & 0,071 & 0,071 & 0,950 & 106 \\
-
 \texttt{prompt\_sem\_fontes} & 0,874 & 0,620 & 0,249 & 0,647 & 0,725 & 0,742 & 0,857 & 0,000 & 0,143 & 0,950 & 74 \\
-
 \bottomrule
 \end{tabular}
 \end{table}
 
-\newpage
 
 \subsection{Ministral 3 14B}
 \label{subsec:res-ministral}
 
-O Ministral é o modelo com maior cobertura média de valores esperados no \texttt{baseline} entre os dois de 14B (0,708) (Tabela~\ref{tab:res-ministral}). Beneficia de forma consistente das variantes de recuperação: valores corretos de 0,796 em \texttt{hybrid\_weighted} e 0,783 em \texttt{top\_k\_10}, e o maior \texttt{faithfulness} da sua coluna em \texttt{ocr\_deskew} (0,919) e \texttt{chunks\_2500} (0,895). É, com o Gervásio, um dos dois modelos claramente dependentes da exigência de citação: sem fontes, a relevância despena de 0,601 para 0,456 e a falsa recusa sobe para 0,250.
-
+O Ministral é, dos dois modelos de 14B, o que tem maior cobertura média de valores esperados no \texttt{baseline} (0,708 contra 0,679) (Tabela~\ref{tab:res-ministral}). Beneficia de forma consistente das variantes de recuperação: valores corretos de 0,796 em \texttt{hybrid\_weighted} e de 0,783 em \texttt{top\_k\_10}; e a sua maior \texttt{faithfulness} surge em \texttt{ocr\_deskew} (0,919, mas esta execução é o controlo do \texttt{baseline}, 0,113 abaixo, sem explicação) e em \texttt{chunks\_2500} (0,895). É o caso mais limpo de dependência da exigência de citação, por não ter truncagens: sem fontes, a relevância desce de 0,601 para 0,456 e a falsa recusa sobe para 0,250, embora os valores corretos se mantenham (0,696).
 
 \begin{table}[h!]
 \centering\footnotesize
-
+\setlength{\tabcolsep}{2.6pt}
 \caption{Resultados do Ministral 3 14B nos nove \textit{pipelines}}
-
 \label{tab:res-ministral}
-
-\begin{tabular}{l r r r r r r r r r r}
+\begin{tabular}{l r r r r r r r r r r r}
 \toprule
-
-\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Tok.} \\
+\textbf{Pipeline} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{CtxP} & \textbf{CtxR} & \textbf{Val.} & \textbf{Abst.} & \textbf{Aluc.} & \textbf{F.Rec.} & \textbf{Hit@k} & \textbf{Tok.} \\
 \midrule
-
 \texttt{baseline} & 0,806 & 0,601 & 0,304 & 0,662 & 0,700 & 0,708 & 0,821 & 0,036 & 0,143 & 0,950 & 86 \\
-
 \texttt{ocr\_deskew} & 0,919 & 0,600 & 0,319 & 0,647 & 0,725 & 0,733 & 0,821 & 0,036 & 0,143 & 0,950 & 87 \\
-
 \texttt{chunks\_2500} & 0,895 & 0,635 & 0,319 & 0,679 & 0,750 & 0,746 & 0,857 & 0,036 & 0,107 & 0,950 & 104 \\
-
 \texttt{top\_k\_10} & 0,816 & 0,588 & 0,342 & 0,599 & 0,817 & 0,783 & 0,821 & 0,036 & 0,143 & 1,000 & 138 \\
-
 \texttt{hybrid\_baseline} & 0,801 & 0,672 & 0,292 & 0,667 & 0,662 & 0,742 & 0,821 & 0,036 & 0,143 & 1,000 & 127 \\
-
 \texttt{hybrid\_weighted} & 0,795 & 0,688 & 0,296 & 0,677 & 0,712 & 0,796 & 0,857 & 0,036 & 0,107 & 1,000 & 122 \\
-
 \texttt{rerank} & 0,822 & 0,613 & 0,338 & 0,766 & 0,762 & 0,733 & 0,821 & 0,000 & 0,179 & 1,000 & 105 \\
-
 \texttt{filtro\_data} & 0,873 & 0,581 & 0,378 & 0,687 & 0,700 & 0,721 & 0,821 & 0,036 & 0,143 & 0,950 & 89 \\
-
 \texttt{prompt\_sem\_fontes} & 0,848 & 0,456 & 0,324 & 0,647 & 0,700 & 0,696 & 0,714 & 0,036 & 0,250 & 0,950 & 71 \\
-
 \bottomrule
 \end{tabular}
 \end{table}
 
 
-
-\section{Discussão dos resultados}
+\section{Discussão dos Resultados}
 \label{sec:discussao}
 
-\subsection{Validação do desenho experimental e do juiz}
+\subsection{Validação do Desenho Experimental e do Juiz}
 
-O desenho de dois eixos confirmou-se: as métricas de recuperação são praticamente constantes entre modelos dentro de cada \textit{pipeline} (diferenças $\leq$0,015 em \texttt{context\_recall}, resultantes de os conjuntos de perguntas avaliadas diferirem ligeiramente entre modelos, conforme cada um abstém), pelo que as diferenças entre modelos se ficam a dever ao gerador. A validação do juiz LLM com as métricas determinísticas, prevista na Secção~\ref{sec:resultados}, mostra que as duas famílias de métricas medem construções diferentes e complementares: no conjunto dos 54 pares (\textit{pipeline}, modelo), a correlação entre \texttt{faithfulness} e \texttt{valores\_corretos} é fraca ($r=0{,}17$), a de \texttt{answer\_relevancy} com \texttt{valores\_corretos} é moderada ($r=0{,}56$). O padrão explica-se: um modelo pode ser fiel ao contexto e ainda assim abstear-se (Gervásio), ou incluir os valores esperados à custa de afirmações não suportadas (AMALIA SFT). Nenhuma das famílias dispensa a outra, o que valida a opção de as combinar.
+O desenho de dois eixos confirmou-se: as métricas de recuperação são praticamente constantes entre modelos dentro de cada \textit{pipeline} (diferenças máximas de 0,04 em \texttt{context\_recall} e de 0,06 em \texttt{context\_precision}). As pequenas diferenças residuais resultam de os conjuntos de perguntas julgados variarem ligeiramente com as abstenções de cada modelo e de diferenças residuais entre execuções. Por conseguinte, as diferenças entre modelos são atribuíveis ao gerador.
 
-O \texttt{ocr\_deskew} funciona como experiência de controlo: sobre um corpus de PDFs digitais, produz exatamente o mesmo texto que o \texttt{baseline}, pelo que as diferenças observadas entre os dois medem a variabilidade do juiz. Essa variabilidade atinge $\approx$0,03 - 0,05 em \texttt{faithfulness} (0,962 para 0,934 no Phi-4; 0,937 para 0,909 no Qwen~3) e $\approx$0,02 - 0,10 em \texttt{valores\_corretos}; diferenças abaixo desta amplitude não devem ser interpretadas. Este piso de ruído enquadra todas as comparações que se seguem.
+A validação do juiz LLM com as métricas determinísticas, prevista na Secção~\ref{sec:resultados}, mostra que as duas famílias de métricas medem construções diferentes e complementares. Nas 54 configurações (\textit{pipeline}, modelo), a correlação entre \texttt{faithfulness} e \texttt{valores\_corretos} é fraca ($r=0{,}17$), a de \texttt{answer\_relevancy} com \texttt{valores\_corretos} é moderada ($r=0{,}56$) e as duas métricas do próprio juiz, \texttt{faithfulness} e \texttt{answer\_relevancy}, são praticamente independentes ($r=-0{,}06$). O padrão é interpretável: um modelo pode ser fiel ao contexto e, ainda assim, abster-se (Gervásio), ou incluir os valores esperados à custa de afirmações não suportadas (AMALIA SFT). As classificações também divergem consoante a métrica: o Qwen~3 lidera o F1 factual do juiz (0,357 em média), mas ocupa uma posição intermédia em valores corretos. Nenhuma das famílias dispensa a outra, o que valida a opção de as combinar.
 
-\subsection{RQ1 --- Comparação entre modelos (pipeline fixo)}
+O \texttt{ocr\_deskew} foi concebido como experiência de controlo: sobre um corpus de PDFs digitais produz os mesmos \textit{chunks} que o \texttt{baseline}, pelo que as diferenças entre as duas execuções deveriam refletir apenas a variabilidade do protocolo. Os dados mostram que essa leitura só vale em parte (Secção~\ref{subsec:teto}). Nos quatro modelos com teto constante (Qwen~3, Gervásio, AMALIA DPO e Ministral), a \texttt{faithfulness} varia entre 0,00 e 0,113 (máximo no Ministral, de 0,806 para 0,919), os valores corretos no máximo 0,025 e a falsa recusa não varia. No Phi-4, porém, os valores corretos sobem 0,096 (de 0,679 para 0,775), com 10 das 28 respostas diferentes. A origem não é o juiz, que reproduz o mesmo julgamento em mais de 95\,\% dos pares de respostas e contextos idênticos, nem o teto de geração, que nunca foi atingido a 1024 \textit{tokens}; e, com configuração igual, a geração é reprodutível (22 de 28 respostas idênticas entre \texttt{ocr\_deskew} e \texttt{filtro\_data} no Phi-4, diferindo apenas as seis perguntas em que o filtro muda o contexto). Fica, por isso, uma diferença entre execuções por explicar, que não se interpreta como ruído nem se usa como limiar. As comparações que se seguem privilegiam padrões consistentes entre modelos e entre referências.
 
-\paragraph{Pares de 14B (Phi-4 vs.\ Ministral).}
-A diferença mais robusta do Eixo 1 está no \texttt{faithfulness}: 0,962 contra 0,806 no \texttt{baseline}, muito acima do piso de ruído. O Phi-4 é o gerador mais ancorado nos excertos da amostra; o Ministral compensa com uma cobertura de valores ligeiramente superior (0,708 contra 0,679, dentro do ruído) e um F1 factual semelhante (0,304 contra 0,279). Em comportamento de abstenção são próximos, com vantagem do Phi-4 (0,857 contra 0,821 de abstenção correta). Para a tarefa em causa, em que a fidelidade às atas é o requisito primeiro, o Phi-4 é a escolha clara entre os dois.
+\subsection{RQ1 --- Comparação entre Modelos (\textit{Pipeline} Fixo)}
 
-\paragraph{Generalista vs.\ especializado em português (Qwen~3 vs.\ Gervásio).}
-A especialização em português europeu não se traduziu em ganhos face ao ascendente generalista: o Qwen~3 supera o Gervásio em \texttt{faithfulness} (0,937 contra 0,829), relevância (0,732 contra 0,522) e valores corretos (0,662 contra 0,596). O Gervásio adota antes uma postura conservadora, falsa recusa de 0,214, a maior da amostra, e abstenção correta de 0,714, a menor, que reduz a sua utilidade prática: deixa de responder, em particular, a perguntas de votação e de agregação entre atas. Registe-se a ressalva da Secção~\ref{subsec:modelos}: o Gervásio corre quantizado (Q4\_K\_M), pelo que parte desta diferença pode dever-se à quantização e não à especialização.
+Dadas as diferenças por explicar entre execuções (Secção~\ref{subsec:teto}), a comparação entre modelos não se apoia apenas no \texttt{baseline}: a Tabela~\ref{tab:medias-modelo} apresenta a média e o desvio-padrão de cada métrica nos nove \textit{pipelines}, que funcionam como pseudo-réplicas, e as afirmações abaixo indicam em quantos \textit{pipelines} cada diferença se verifica.
 
-\paragraph{AMALIA SFT vs.\ AMALIA DPO.}
-Na única comparação que isola a estratégia de alinhamento, a SFT é superior em quase todas as dimensões: valores corretos (0,746 contra 0,554), relevância (0,828 contra 0,620) e F1 factual (0,312 contra 0,194). A DPO apenas ganha em \texttt{faithfulness} (0,793 contra 0,743), e fá-lo pelo caminho mais curto: respostas três vezes mais curtas (82 contra 249 \textit{tokens}), o que reduz a superfície de afirmações não suportadas, mas também a informação útil. A SFT paga a maior cobertura com a maior taxa de alucinação da amostra (17,9\,\% contra 7,1\,\%): tende a responder quando devia recusar. Curiosamente, as fragilidades face a perguntas adversárias diferem: a SFT falha na resistência à entidade inexistente; a DPO cede à instrução que manda ignorar as atas e absteve-se de responder a perguntas com premissa falsa.
+\begin{table}[h!]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Média (desvio-padrão) de cada modelo nos nove \textit{pipelines}}
+\label{tab:medias-modelo}
+\begin{tabular}{l r r r r r}
+\toprule
+\textbf{Modelo} & \textbf{Faith.} & \textbf{Rel.} & \textbf{F1} & \textbf{Val.} & \textbf{Abst.} \\ \midrule
+Qwen~3~8B & 0,887 (0,051) & 0,724 (0,028) & 0,357 (0,026) & 0,666 (0,030) & 0,849 (0,061) \\
+Gervásio~8B & 0,818 (0,069) & 0,578 (0,060) & 0,272 (0,050) & 0,598 (0,069) & 0,738 (0,062) \\
+AMALIA SFT~9B & 0,743 (0,049) & 0,825 (0,025) & 0,284 (0,018) & 0,744 (0,037) & 0,806 (0,031) \\
+AMALIA DPO~9B & 0,752 (0,062) & 0,642 (0,044) & 0,245 (0,035) & 0,609 (0,078) & 0,790 (0,033) \\
+Phi-4~14B & 0,913 (0,034) & 0,708 (0,046) & 0,286 (0,034) & 0,734 (0,058) & 0,865 (0,016) \\
+Ministral~3~14B & 0,842 (0,045) & 0,604 (0,067) & 0,324 (0,027) & 0,740 (0,032) & 0,817 (0,042) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pares de 14B (Phi-4 \textit{vs.}\ Ministral).}
+O Phi-4 supera o Ministral em \texttt{faithfulness} nos nove \textit{pipelines}, com uma diferença média de 0,071 (0,913 contra 0,842). A magnitude, porém, é menos firme do que o \texttt{baseline} sugere: o hiato de 0,156 aí observado é o maior de todos e deve-se em parte ao valor invulgarmente baixo do Ministral nesse \textit{pipeline}; no controlo \texttt{ocr\_deskew}, a diferença é de apenas 0,015, e o Ministral varia 0,113 entre as duas execuções por motivo por esclarecer. Em cobertura de valores os dois empatam (0,734 contra 0,740), o Ministral tem melhor F1 factual (0,324 contra 0,286) e o Phi-4 tem melhor abstenção correta (0,865 contra 0,817) e o comportamento mais estável entre \textit{pipelines} (desvio-padrão de 0,016). Para a tarefa em causa, em que a fidelidade às atas é o requisito primeiro, o Phi-4 é a escolha preferível entre os dois, embora a margem seja moderada. Face ao Qwen~3, o Phi-4 é mais fiel em sete dos nove \textit{pipelines}, mas a diferença média (0,026) é pequena e não se afirma: os dois formam, na prática, o grupo mais fiel da amostra.
+
+\paragraph{Generalista \textit{vs.}\ especializado em português (Qwen~3 \textit{vs.}\ Gervásio).}
+A especialização em português europeu não se traduziu em ganhos face ao ascendente generalista. O Qwen~3 supera o Gervásio em \texttt{faithfulness} (0,887 contra 0,818 em média), em relevância (0,724 contra 0,578) e em valores corretos, onde é superior em oito \textit{pipelines} e igual em um (0,666 contra 0,598 em média). O Gervásio adota antes uma postura conservadora, com a maior falsa recusa da amostra (0,214 no \texttt{baseline}) e a menor abstenção correta (0,714), o que reduz a sua utilidade prática: deixa de responder, em particular, a perguntas de votação e de agregação entre atas. Mantém-se a ressalva da Secção~\ref{subsec:modelos}: o Gervásio corre quantizado (Q4\_K\_M), pelo que parte desta diferença pode dever-se à quantização e não à especialização. Cerca de 11\,\% das respostas do Gervásio degeneram em ciclos até ao teto; a causa (quantização ou decodificação gulosa) não foi isolada.
+
+\paragraph{AMALIA SFT \textit{vs.}\ AMALIA DPO.}
+Na única comparação que isola a estratégia de alinhamento, a SFT é superior em valores corretos e em relevância nos nove \textit{pipelines} (médias de 0,744 contra 0,609 e de 0,825 contra 0,642) e tem, no \texttt{baseline}, um F1 factual superior (0,312 contra 0,194). A vantagem que a DPO exibe no \texttt{baseline} em \texttt{faithfulness} (0,793 contra 0,743) não é robusta: ao longo dos nove \textit{pipelines} a DPO é mais fiel em cinco e a SFT em três, e a diferença média é de apenas 0,009 a favor da DPO, pelo que não se conclui que a DPO seja mais fiel. A SFT paga a maior cobertura com a maior taxa de alucinação da amostra (17,9\,\% contra 7,1\,\% no \texttt{baseline}; mais elevada em oito dos nove \textit{pipelines}): tende a responder quando devia recusar. (Nos oito \textit{pipelines} que não são o \texttt{baseline}, a SFT correu com 4096 \textit{tokens} e a DPO com 1024; nenhuma atingiu o teto, exceto uma resposta da SFT em \texttt{top\_k\_10}, pelo que o teto não afeta esta comparação.) As respostas da DPO são cerca de três vezes mais curtas (82 contra 249 \textit{tokens}), o que reduz a quantidade de informação útil e pode reduzir a superfície de afirmações não suportadas; contudo, esta explicação não generaliza, pois nas 54 configurações a \texttt{faithfulness} é praticamente independente do comprimento da resposta ($r=-0{,}02$ com o logaritmo dos \textit{tokens}). As fragilidades face a perguntas adversárias também diferem: a SFT falha na resistência à entidade inexistente; a DPO cede à instrução que manda ignorar as atas e abstém-se de responder a perguntas com premissa falsa.
 
 \paragraph{Tipos de pergunta críticos.}
-No \texttt{baseline}, dois tipos são difíceis para todos os modelos: \texttt{temporal} (valores corretos entre 0 e 0,5; o \texttt{faithfulness} da AMALIA SFT nestas perguntas é 0,000) e \texttt{votacao} (valores corretos entre 0 e 0,375), ambos afetos a datas por extenso e a detalhes de votação que exigem extração fina. As perguntas de \texttt{sintese} têm 0,000 de valores corretos em todos os modelos, mas este valor reflete antes uma limitação da métrica determinística em respostas longas (os valores esperados perdem-se no texto gerado) do que falhas de síntese: o \texttt{faithfulness} destas respostas é, em geral, elevado.
+No \texttt{baseline}, dois tipos são difíceis para todos os modelos: \texttt{temporal} (valores corretos entre 0 e 0,5; a \texttt{faithfulness} da AMALIA SFT nestas perguntas é 0,000) e \texttt{votacao} (valores corretos entre 0 e 0,375), ambos dependentes de datas por extenso e de detalhes de votação que exigem uma extração fina. As perguntas de \texttt{sintese} têm 0,000 de valores corretos em todos os modelos, mas este valor reflete mais uma limitação da métrica determinística em respostas longas (os valores esperados perdem-se no texto gerado) do que falhas de síntese: a \texttt{faithfulness} destas respostas é, em geral, elevada.
 
-\subsection{RQ2 --- Impacto de cada decisão do pipeline}
+\subsection{RQ2 --- Impacto de Cada Decisão do \textit{Pipeline}}
+\label{subsec:rq2}
+
+A Tabela~\ref{tab:efeitos} resume o efeito de cada variante face ao \textit{pipeline} de referência, em média sobre os seis modelos, indicando entre parênteses em quantos modelos a métrica varia no sentido favorável (subida, exceto na falsa recusa, em que o sentido favorável é a descida). A referência principal é o \texttt{baseline}. Como os \textit{baselines} do Phi-4, da AMALIA SFT e do Ministral apresentam diferenças por explicar face ao controlo \texttt{ocr\_deskew} (Secção~\ref{subsec:teto}), a análise repete-se com o \texttt{ocr\_deskew} como referência alternativa nesses três modelos, e só se afirma um efeito que, com cada uma das referências, tenha o mesmo sinal em pelo menos cinco dos seis modelos; os restantes descrevem-se como tendências. A regra é descritiva e não um teste: mesmo cinco em seis ocorre por acaso em cerca de 22\,\% dos casos se os sinais forem equiprováveis, os seis modelos partilham o contexto e as perguntas, e testaram-se muitas combinações.
+
+\begin{table}[h!]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Efeito médio de cada variante face ao \textit{pipeline} de referência (média dos seis modelos); entre parênteses, número de modelos em que a métrica varia no sentido favorável}
+\label{tab:efeitos}
+% TODO: valores provisórios, calculados face à referência mista (baseline para quatro modelos, ocr_deskew para Phi-4 e SFT); a substituir pelos das duas referências (Secção~\ref{subsec:teto}).
+\begin{tabular}{l r r r r}
+\toprule
+\textbf{\textit{Pipeline}} & \textbf{$\Delta$ Faith.} & \textbf{$\Delta$ Rel.} & \textbf{$\Delta$ Val.} & \textbf{$\Delta$ F.Rec.} \\ \midrule
+\texttt{ocr\_deskew} (controlo, 4 modelos) & $+$0,025 (2/4) & $+$0,004 (1/4) & $+$0,006 (1/4) & 0,000 (0/4) \\ \midrule
+\texttt{chunks\_2500} & $+$0,047 (5/6) & $+$0,029 (4/6) & $+$0,015 (4/6) & $-$0,030 (3/6) \\
+\texttt{top\_k\_10} & $-$0,032 (3/6) & $+$0,047 (5/6) & $+$0,061 (5/6) & $-$0,024 (3/6) \\
+\texttt{hybrid\_baseline} & $-$0,021 (1/6) & $+$0,031 (4/6) & $+$0,022 (4/6) & $+$0,006 (1/6) \\
+\texttt{hybrid\_weighted} & $-$0,028 (2/6) & $+$0,029 (4/6) & $+$0,034 (5/6) & 0,000 (2/6) \\
+\texttt{rerank} & $-$0,052 (1/6) & $+$0,042 (6/6) & $+$0,015 (5/6) & $-$0,024 (3/6) \\
+\texttt{filtro\_data} & $-$0,002 (2/6) & $-$0,001 (2/6) & $-$0,012 (1/6) & 0,000 (0/6) \\
+\texttt{prompt\_sem\_fontes} & $-$0,047 (1/6) & $-$0,054 (0/6) & $-$0,048 (0/6) & $+$0,060 (0/6) \\ \bottomrule
+\end{tabular}
+\end{table}
 
 \paragraph{Quantidade de contexto (\texttt{top\_k\_10}).}
-É a variante com o efeito mais consistente na recuperação: o \texttt{context\_recall} sobe de 0,700 para 0,858 em todos os modelos e o \textit{hit@k} atinge 1,000. Na geração, os efeitos dividem-se: os valores corretos sobem no Phi-4 (+0,159), no Ministral (+0,075) e na AMALIA SFT (+0,071), mas descem no Gervásio ($-0{,}034$); o \texttt{faithfulness} desce em todos (até $-0{,}123$ no Qwen~3). Mais contexto traz mais evidência mas também mais distratores, e modelos com menor aderência às instruções perdem o fio. É a variante com o melhor resultado absoluto do estudo (Phi-4 com 0,838 de valores corretos), ao custo de um \texttt{faithfulness} inferior.
+É a variante com o efeito mais consistente na recuperação: o \texttt{context\_recall} sobe de cerca de 0,70 para 0,82--0,86 em todos os modelos e o \textit{hit@k} atinge 1,000. Na geração, os valores corretos sobem em cinco dos seis modelos (de $+0{,}026$ no Qwen~3 a $+0{,}167$ na AMALIA DPO) e descem no Gervásio ($-0{,}034$). A \texttt{faithfulness} desce em três modelos (Qwen~3, $-0{,}123$; Gervásio, $-0{,}078$; Phi-4, $-0{,}021$) e mantém-se estável (variações de $+0{,}005$ a $+0{,}013$) nos restantes. Mais contexto traz mais evidência, mas também mais distratores. É a variante com o melhor resultado absoluto do estudo (Phi-4, com 0,838 de valores corretos), que corresponde a $+0{,}159$ face ao \texttt{baseline} do Phi-4 (0,679) e a $+0{,}063$ face ao \texttt{ocr\_deskew} (0,775): o argumento mais forte para o efeito do \texttt{top\_k\_10} é a sua consistência entre modelos, e não a magnitude num modelo isolado.
 
 \paragraph{Recuperação híbrida (\texttt{hybrid\_baseline} e \texttt{hybrid\_weighted}).}
-Ambas eliminam as falhas de recuperação do \texttt{baseline} (\textit{hit@k} de 0,95 para 1,000), confirmando que a fusão com BM25 resolve os casos de nomes próprios e termos raros. A fusão ponderada sobe ainda a precisão de contexto (0,702 - 0,708) e produz os melhores valores corretos do Ministral (0,796) e da AMALIA SFT (0,771), sem penalizar a fidelidade mais do que o ruído permite. É a família de variantes com melhor relação benefício/custo.
+Ambas elevam o \textit{hit@k} de 0,95 para 1,000, o que equivale a recuperar a única pergunta (em 20) cuja ata o \texttt{baseline} não encontrava; este resultado é consistente com a hipótese de a fusão com BM25 resolver casos de nomes próprios e termos raros, mas uma única pergunta não a demonstra. A fusão ponderada sobe ainda a precisão de contexto (0,677--0,708) e os valores corretos em cinco dos seis modelos ($+0{,}034$ em média; a exceção é o Phi-4, com $-0{,}067$ face ao \texttt{ocr\_deskew} mas $+0{,}029$ face ao \texttt{baseline}), com os melhores resultados absolutos do Ministral (0,796) e da AMALIA SFT (0,771). O custo está na fidelidade, que desce em média nas duas variantes ($-0{,}021$ e $-0{,}028$): em cinco dos seis modelos na \texttt{hybrid\_baseline} e em quatro na \texttt{hybrid\_weighted}, com $-0{,}106$ no Qwen~3 na fusão ponderada. É uma observação feita a posteriori, a ler como padrão desta amostra e não como resultado confirmado. A recuperação híbrida troca, assim, fidelidade por cobertura, e não se afirma que tenha melhor relação benefício/custo do que as outras variantes.
 
-\paragraph{Reranking (\texttt{rerank}).}
-Do ponto de vista da recuperação, é a variante mais eficaz: a maior precisão de contexto da matriz (0,751 - 0,766) e \textit{hit@k} de 1,000. Na geração, porém, os efeitos são negativos ou neutros: o \texttt{faithfulness} desce no Phi-4 ($-0{,}099$) e despena na AMALIA DPO (0,603, o pior valor de toda a matriz), e os valores corretos são inferiores aos do \texttt{top\_k\_10} em todos os modelos. A interpretação mais plausível é que o \textit{cross-encoder}, ao reordenar com rigor, exclui excertos que o modelo gerador viria a usar, a precisão nominal do contexto subiu, mas a cobertura efetiva para gerar não acompanhou.
+\paragraph{\textit{Reranking} (\texttt{rerank}).}
+Do ponto de vista da recuperação, é a variante com maior precisão de contexto (0,745 em média, o valor mais alto da matriz) e \textit{hit@k} de 1,000. Na geração, o efeito é misto: a relevância sobe nos seis modelos ($+0{,}042$) e os valores corretos em cinco, mas só marginalmente ($+0{,}015$), enquanto a \texttt{faithfulness} desce em cinco ($-0{,}052$ em média, e $-0{,}190$ na AMALIA DPO, cujo valor de 0,603 é o pior de toda a matriz). Os valores corretos ficam abaixo dos do \texttt{top\_k\_10} em cinco dos seis modelos. Uma hipótese, que estes dados não permitem testar, é que o \textit{cross-encoder}, ao reordenar com rigor, concentre no topo excertos muito semelhantes à pergunta e retire excertos complementares de que o gerador necessitaria: a precisão nominal do contexto subiu, mas a ancoragem das respostas piorou.
 
 \paragraph{Tamanho dos \textit{chunks} (\texttt{chunks\_2500}).}
-\textit{Chunks} maiores e mais coerentes melhoram a ancoragem dos modelos com menor aderência às instruções: o \texttt{faithfulness} sobe no Gervásio ($+0{,}083$), no Ministral ($+0{,}089$) e no Qwen~3 (0,962, o máximo da matriz), com abstenção correta de 0,964 no Qwen~3. O \texttt{context\_recall} sobe uniformemente para 0,750. É a variante mais barata com ganhos claros e sem custos identificáveis.
+\textit{Chunks} maiores e mais coerentes são a única variante que melhora, em média, a fidelidade e a cobertura, embora o ganho em cobertura seja marginal ($+0{,}047$ e $+0{,}015$). A fidelidade sobe em cinco modelos com a referência mista da Tabela~\ref{tab:efeitos}, mas só em quatro de seis com cada uma das referências puras: no Ministral, o ganho de $+0{,}089$ face ao \texttt{baseline} passa a $-0{,}024$ face ao \texttt{ocr\_deskew}, e no Phi-4 o de $+0{,}017$ face ao \texttt{ocr\_deskew} passa a $-0{,}011$ face ao \texttt{baseline}. O ganho em fidelidade é, por isso, uma tendência e não um resultado firme. O efeito mais consistente verifica-se no comportamento de abstenção: a abstenção correta sobe em cinco modelos ($+0{,}054$ em média; $+0{,}143$ no Qwen~3, que chega a 0,964) e a falsa recusa desce em três (Qwen~3, $-0{,}107$; Gervásio, $-0{,}071$; Ministral, $-0{,}036$), subindo uma pergunta apenas no Phi-4 face ao seu controlo. O \texttt{context\_recall} sobe uniformemente para 0,750. É a variante mais barata e a que mostra ganhos mais consistentes, em abstenção e cobertura de contexto, sem custos identificados; não se afirma que melhore a fidelidade.
 
 \paragraph{Filtro por data (\texttt{filtro\_data}).}
-De efeito inevitavelmente modesto, porque só se aplica às perguntas que indicam uma data. Vantagem para o Phi-4 (valores corretos de 0,775 e F1 de 0,362, os melhores dele depois do \texttt{top\_k\_10}); neutro para o resto, dentro do ruído, com uma exceção negativa na fidelidade da AMALIA SFT (0,669).
+O efeito é inevitavelmente modesto, porque o filtro só se aplica às perguntas que indicam uma data, e é nulo em média ($-0{,}012$ em valores corretos, $-0{,}002$ em \texttt{faithfulness}). No Phi-4, o filtro altera seis respostas (todas de perguntas que indicam uma data) e deixa praticamente inalterados os valores corretos (0,775 em ambos os \textit{pipelines}) e a abstenção, mas eleva o F1 factual de 0,292 para 0,362. Há uma exceção negativa na fidelidade da AMALIA SFT (0,669, $-0{,}062$ face à referência).
 
 \paragraph{Exigência de citação de fontes (\texttt{prompt\_sem\_fontes}).}
-A variante que isola o efeito do \textit{prompt} é a que produz o contraste mais claro da RQ2: a exigência de citar a ata é determinante para metade dos modelos. Sem ela, o Gervásio colapsa (relevância de 0,465, valores corretos de 0,442, falsa recusa a duplicar para 0,357, e 1809 \textit{tokens} por resposta, o modelo divaga sem a âncora da citação) e o Ministral perde relevância (0,456) e passa a recusar mais (0,250). Os outros três modelos mantêm-se praticamente inalterados. O formato de citação funciona como restrição estrutural que estabiliza a geração, e o seu efeito é inversamente proporcional à aderência do modelo às instruções.
+Com todas as respostas, é a única variante que degrada em média as quatro dimensões da Tabela~\ref{tab:efeitos}, mas esse resultado é dominado pelo Gervásio. O efeito mais nítido é a degeneração deste modelo, que sem a âncora da citação entra em ciclos de repetição: 12 das 28 respostas atingem o teto de 4096 \textit{tokens} (Secção~\ref{subsec:teto}) e a falsa recusa aparente (0,357) é, em sete de dez casos, uma truncagem em que a fórmula de recusa surge no texto. Nas perguntas em que nenhuma das duas execuções degenera, a falsa recusa do Gervásio não muda (0,188) e a fidelidade desce (de 0,917 para 0,786). Nos restantes modelos, sem truncagens, a relevância desce nos cinco (no Ministral, de 0,601 para 0,456) e a falsa recusa sobe no Ministral, no Phi-4 e na DPO (de uma a três perguntas); as duas variantes AMALIA são as menos afetadas. A citação obrigatória funciona, assim, como restrição que evita a degeneração em alguns modelos, e a sua importância depende do modelo.
 
 \paragraph{Correção de inclinação no OCR (\texttt{ocr\_deskew}).}
-Nulo, como previsto na Secção~\ref{subsec:ocr} para um corpus digital: os resultados ficam dentro do piso de ruído do juiz, confirmando simultaneamente a decisão de OCR seletivo do \texttt{baseline} e a variabilidade experimental.
+Nulo por construção num corpus digital, onde os \textit{chunks} são idênticos aos do \texttt{baseline}, e confirmado como tal na maioria dos modelos. As diferenças individuais observadas (Phi-4, $+0{,}096$ em valores corretos; Ministral, $+0{,}113$ em \texttt{faithfulness}) não são efeito do OCR, e a sua origem está por esclarecer (Secção~\ref{subsec:teto}); é por isso que esta execução serve de segunda referência e não de medida de ruído.
+
+\subsection{Leitura Transversal: o Que os Números Dizem para Além do \textit{Ranking}}
+\label{subsec:transversal}
+
+O desenho fatorial completo permite perguntas que um simples \textit{ranking} de modelos não permite. Esta subsecção reúne as cinco conclusões que, na nossa leitura, mais acrescentam à comparação direta de valores.
+
+\paragraph{1. O gerador pesa muito mais do que o \textit{pipeline}.}
+Decompondo a variância das 54 configurações num modelo aditivo (modelo, \textit{pipeline} e resíduo), o modelo explica entre 50\,\% e 83\,\% da variância de cada métrica, contra 3\,\% a 17\,\% do \textit{pipeline} (Tabela~\ref{tab:variancia}). O resíduo, que agrega interações modelo--\textit{pipeline} e ruído, é comparável ao efeito do \textit{pipeline} (13\,\% a 34\,\%), o que significa que o efeito de muitas variantes depende do modelo em que são aplicadas. A hierarquia é também estável: a correlação de Spearman entre a ordenação dos modelos num \textit{pipeline} e no \texttt{baseline} situa-se entre 0,60 e 0,94 em valores corretos e entre 0,66 e 1,00 em \texttt{faithfulness}. O Phi-4 é o mais fiel em sete dos nove \textit{pipelines}; em cobertura, três modelos (AMALIA SFT, Phi-4 e Ministral) alternam na liderança, três \textit{pipelines} cada. Excluindo a coluna \texttt{baseline} (cujas execuções do Phi-4, da SFT e do Ministral têm diferenças por explicar face ao controlo), as percentagens mudam no máximo 3 pontos. Na prática, escolher o gerador é uma decisão de primeira ordem; afinar o \textit{pipeline} é uma decisão de segunda ordem.
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Decomposição da variância das 54 configurações (percentagem da soma de quadrados total; valores arredondados)}
+\label{tab:variancia}
+\begin{tabular}{l r r r}
+\toprule
+\textbf{Métrica} & \textbf{Modelo} & \textbf{\textit{Pipeline}} & \textbf{Resíduo} \\ \midrule
+Fidelidade (\texttt{faithfulness}) & 62 & 14 & 24 \\
+Relevância (\texttt{answer\_relevancy}) & 77 & 10 & 13 \\
+F1 factual & 57 & 9 & 34 \\
+Valores corretos & 59 & 14 & 27 \\
+Abstenção correta & 50 & 17 & 33 \\
+Alucinação & 83 & 3 & 13 \\
+Falsa recusa & 64 & 14 & 22 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{2. Os modelos falham em sentidos opostos.}
+Como a abstenção correta é o complemento da soma da alucinação e da falsa recusa, um modelo pode ter a mesma abstenção correta que outro e comportar-se de maneira radicalmente diferente. Condicionando as taxas ao número de perguntas em que cada erro é possível (8 perguntas sem resposta para a alucinação e 20 perguntas com resposta para a falsa recusa), os modelos separam-se em quatro perfis (Tabela~\ref{tab:perfis}). O \textbf{perfil expansivo} é o da AMALIA SFT: alucina em cerca de 58\,\% das perguntas sem resposta, mas quase nunca recusa indevidamente (4\,\%). O \textbf{perfil conservador} é o do Ministral: alucina tão pouco como os modelos equilibrados (11\,\%), mas recusa indevidamente 21\,\% das perguntas com resposta. O Gervásio e a AMALIA DPO têm um \textbf{perfil misto}, com erros nos dois sentidos (alucinação de 21\,\% a 22\,\% e falsa recusa de 21\,\% a 28\,\%). No Gervásio, a falsa recusa inclui as respostas truncadas em que a fórmula de recusa surge no texto (Secção~\ref{subsec:teto}). O \textbf{perfil equilibrado} é o do Qwen~3 e do Phi-4, com taxas de 11\,\% a 13\,\% de alucinação e de 14\,\% a 17\,\% de falsa recusa. Em documentação administrativa, os dois erros têm custos distintos: uma falsa recusa é visível e recuperável pelo utilizador, que pode reformular a pergunta ou consultar a ata, enquanto uma alucinação apresenta como real uma deliberação inexistente. Esta assimetria de custos (um argumento de desenho, não uma medida deste estudo) justifica que a escolha do modelo seja orientada pelo perfil de risco e não por uma métrica agregada. Note-se ainda que uma taxa de alucinação de 17,9\,\% sobre o total das perguntas, como a da AMALIA SFT no \texttt{baseline}, corresponde a 5 das 8 perguntas sem resposta (62,5\,\%).
+
+\begin{table}[h!]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Taxas de erro condicionais (média dos nove \textit{pipelines}): alucinação sobre as 8 perguntas sem resposta e falsa recusa sobre as 20 perguntas com resposta}
+\label{tab:perfis}
+\begin{tabular}{l r r l}
+\toprule
+\textbf{Modelo} & \textbf{Alucinação (\%)} & \textbf{Falsa recusa (\%)} & \textbf{Perfil} \\ \midrule
+Qwen~3~8B & 11 & 17 & equilibrado \\
+Phi-4~14B & 13 & 14 & equilibrado \\
+AMALIA SFT~9B & 58 & 4 & expansivo \\
+AMALIA DPO~9B & 22 & 21 & misto \\
+Ministral~3~14B & 11 & 21 & conservador \\
+% TODO: confirmar com recalc_sem_truncagens.py a taxa de falsa recusa do Gervásio sem truncagens (a contagem do agente, 26/156 = 16,7%, não reproduz o 24% desta estimativa; verificar a definição da coluna).
+Gervásio~8B & 21 & 28 ($\approx$24 sem truncagens) & misto \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{3. Fidelidade e cobertura trocam-se, e o \textit{pipeline} é a alavanca que escolhe o ponto de operação.}
+Das 54 configurações, apenas cinco não são dominadas no plano (\texttt{faithfulness}, valores corretos): quatro pertencem ao Phi-4 (duas delas coincidentes, \texttt{ocr\_deskew} e \texttt{filtro\_data}) e uma ao Qwen~3 (\texttt{chunks\_2500}). A fronteira é, portanto, definida por dois modelos, e dentro do Phi-4 o \textit{pipeline} desloca o ponto de operação: de \texttt{chunks\_2500} a \texttt{top\_k\_10}, o modelo troca 0,038 de fidelidade (0,951 para 0,913) por 0,096 de cobertura (0,742 para 0,838). Dois dos pontos (\texttt{ocr\_deskew} e \texttt{filtro\_data}) herdam a diferença por explicar do Phi-4 face ao \texttt{baseline}, pelo que a fronteira é provisória. A Tabela~\ref{tab:efeitos} mostra o mesmo padrão em média: quatro das sete variantes (\texttt{top\_k\_10}, \texttt{hybrid\_baseline}, \texttt{hybrid\_weighted} e \texttt{rerank}) aumentam a cobertura ($+0{,}015$ a $+0{,}061$) à custa de fidelidade ($-0{,}021$ a $-0{,}052$); \texttt{chunks\_2500} é a única que melhora ambas em média, mas o ganho em fidelidade só se verifica em quatro dos seis modelos com cada referência e o de cobertura é marginal; \texttt{prompt\_sem\_fontes} piora ambas; e \texttt{filtro\_data} é neutra. A descida de fidelidade é uma tendência, e não uma prova. A consequência prática é que não há um \textit{pipeline} ótimo em abstrato: há o \textit{pipeline} adequado ao equilíbrio entre completude e ancoragem que a aplicação exige.
+
+\paragraph{4. A recuperação ao nível da ata está saturada; o que importa é a cobertura, não a precisão nominal.}
+O \textit{hit@k} é de 0,95 a 1,000 em todos os \textit{pipelines}: o documento certo é quase sempre recuperado, e a diferença entre 0,95 e 1,000 corresponde a uma única pergunta. Já o \texttt{context\_recall} varia entre 0,66 e 0,84, o que sugere que o desafio em aberto está na granularidade do excerto, isto é, em trazer ao contexto toda a informação necessária, e não em encontrar a ata. Esta distinção reflete-se na relação das métricas de contexto com a qualidade das respostas. Entre os oito \textit{pipelines} que não se limitam a alterar o \textit{prompt} (isto é, excluindo \texttt{prompt\_sem\_fontes}, cujo contexto é o do \texttt{baseline}), a cobertura de contexto correlaciona-se com a diminuição da falsa recusa ($r=-0{,}80$) e com os valores corretos ($r=0{,}62$), ao passo que a precisão de contexto não prediz nenhum dos resultados e, nos valores corretos, tem até o sinal contrário ($r=-0{,}36$). O exemplo extremo é o \texttt{rerank}: tem a maior precisão de contexto (0,745) e a menor \texttt{faithfulness} média (0,786). Com $n=8$, estas correlações são descritivas, mas a mensagem metodológica é clara: avaliar a recuperação de um sistema RAG apenas pela precisão do contexto levaria a escolher o \textit{pipeline} errado; a cobertura (\textit{recall}) deve ser reportada e privilegiada.
+
+\paragraph{5. Nesta amostra, a estratégia de afinação separa mais os modelos do que a escala.}
+A diferença entre as duas variantes da mesma família e escala (AMALIA SFT e DPO) é de 0,135 em valores corretos e de 0,183 em relevância, superior à diferença entre os modelos de 8B e de 14B (Qwen~3 com 0,666 contra 0,734 do Phi-4 e 0,740 do Ministral em valores corretos). Ordenados por valores corretos, os modelos formam três grupos que não acompanham a escala: AMALIA SFT, Ministral e Phi-4 (0,73--0,74), Qwen~3 (0,67) e AMALIA DPO e Gervásio (0,60--0,61). O modelo de 9B afinado por SFT iguala os de 14B em cobertura, e o de 9B afinado por DPO fica ao nível do modelo de 8B quantizado. Em fidelidade, a escala também não é monótona: o Qwen~3 (8B) supera o Ministral (14B). Esta conclusão assenta numa única família e em modelos com ascendentes diferentes, pelo que deve ser lida como evidência indicativa, e não como regra geral; mas sugere que, na tarefa em estudo, a escolha de modelos por número de parâmetros é um critério fraco face à receita de alinhamento.
+
+\begin{table}[h!]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Síntese dos achados transversais e das métricas que os suportam}
+\label{tab:achados}
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{10cm}}
+\toprule
+\textbf{Achado} & \textbf{Evidência quantitativa} \\ \midrule
+Gerador $\gg$ \textit{pipeline} & Modelo: 50--83\,\% da variância; \textit{pipeline}: 3--17\,\% (Tabela~\ref{tab:variancia}) \\ \midrule
+Erros em sentidos opostos & Alucinação condicional: 11--13\,\% (equilibrados) contra 58\,\% (AMALIA SFT); falsa recusa: 4\,\% (SFT) contra 28\,\% (Gervásio; $\approx$24 sem truncagens, truncagens incluídas na taxa) \\ \midrule
+Fidelidade \textit{vs.}\ cobertura & 4 de 7 variantes: cobertura $+0{,}02$ a $+0{,}06$, fidelidade $-0{,}02$ a $-0{,}05$; só \texttt{chunks\_2500} melhora ambas em média, sem robustez à referência (fidelidade 4/6) \\ \midrule
+Cobertura $>$ precisão do contexto & $r(\mathrm{CtxR},\texttt{F.Rec.})=-0{,}80$; $r(\mathrm{CtxP},\texttt{Val.})=-0{,}36$; \textit{hit@k} $\geq 0{,}95$ \\ \midrule
+Afinação $>$ escala & SFT \textit{vs.}\ DPO: $+0{,}135$ em valores corretos; 8B \textit{vs.}\ 14B: $+0{,}07$ \\ \midrule
+Variabilidade entre execuções & Controlo: \texttt{faithfulness} até 0,113 e valores corretos até 0,025 (4 modelos com teto constante) e 0,096 (Phi-4), por explicar; juiz: mais de 95\,\% de julgamentos idênticos em 133 pares; 1 pergunta $=3{,}6$ p.p. \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Limitações}
+\label{subsec:limitacoes}
+
+As conclusões acima devem ser lidas à luz das seguintes limitações.
+\begin{itemize}
+    \item \textbf{Resolução do conjunto de perguntas.} Com 28 perguntas (20 com resposta), cada pergunta vale 3,6 pontos percentuais nas métricas determinísticas e 5 nas métricas RAGAS. Diferenças como 3,6\,\% \textit{vs.}\ 7,1\,\% de alucinação correspondem a uma única pergunta, e os tipos de pergunta têm entre uma e quatro instâncias, o que impede inferências por tipo.
+    \item \textbf{Truncagem e degeneração.} Nenhuma execução a 1024 \textit{tokens} atingiu o teto. A 4096, 29 respostas em 9 execuções foram truncadas (27 no Gervásio, em sete dos nove \textit{pipelines}, cerca de 11\,\% das suas respostas; uma na AMALIA SFT e uma no Qwen~3, esta sem texto). São degenerações reais e foram mantidas nas métricas; o texto reporta também os valores sem elas e comparações pareadas, que condicionam no desfecho.
+    \item \textbf{Diferenças por explicar entre execuções.} O \texttt{baseline} do Phi-4, da SFT e do Ministral difere do controlo \texttt{ocr\_deskew} em 8 a 10 respostas de 28, sem causa identificada. Os \textit{baselines} anteriores não registam a versão do Ollama nem o \textit{digest} dos modelos. Os efeitos da RQ2 calculam-se com duas referências, e as réplicas estão por fazer.
+    \item \textbf{Uma execução por célula.} Não há réplicas, pelo que a variância intra-célula não está estimada, e o controlo \texttt{ocr\_deskew} não a mede de forma limpa. O resíduo da decomposição de variância mistura, por isso, interação e variabilidade entre execuções.
+    \item \textbf{Juiz único.} As métricas RAGAS dependem de um único modelo juiz, sem validação humana nem segundo juiz. Com entradas idênticas o juiz é estável (mais de 95\,\% de julgamentos iguais), mas isso não prova a sua validade.
+    \item \textbf{Corpus restrito.} O corpus compreende 23 atas de um único município e de um único ano, todas em PDF digital; o OCR em documentos digitalizados não foi, por isso, posto à prova.
+    \item \textbf{Confundidores na comparação de modelos.} O Gervásio corre quantizado e com decodificação gulosa, e a causa da sua degeneração em ciclos (quantização ou decodificação) não foi isolada; os modelos têm, além disso, ascendentes de treino diferentes, e apenas o par AMALIA isola a estratégia de afinação.
+    \item \textbf{Variantes isoladas.} Cada variante altera uma decisão de cada vez; as interações entre variantes (por exemplo, \texttt{chunks\_2500} com \texttt{hybrid\_weighted}) não foram avaliadas. Os efeitos afirmam-se apenas quando têm o mesmo sinal em pelo menos cinco dos seis modelos com cada uma das duas referências (Secção~\ref{subsec:teto}). As correlações ao nível do \textit{pipeline} assentam em $n=8$ e são descritivas.
+\end{itemize}
 
 \subsection{Síntese}
 
-No Eixo 1, o Phi-4 é o gerador mais fiel e o melhor compromisso global entre cobertura e ancoragem; a AMALIA SFT é a mais completa em valores extraídos, à custa de alucinar quando devia abster-se; a comparação controlada dentro da família AMALIA favorece claramente a SFT sobre a DPO; e a especialização em português do Gervásio não superou o ascendente generalista nesta configuração. No Eixo 2, nenhum \textit{pipeline} domina os restantes, mas o desenho permite recomendações concretas: \texttt{chunks\_2500} como melhoria de baixo custo e risco nulo; \texttt{hybrid\_weighted} quando a recuperação de nomes próprios é crítica; \texttt{top\_k\_10} quando a cobertura prevalece sobre a fidelidade estrita; a exigência de citação de fontes como componente obrigatória para modelos com menor aderência às instruções; e o \textit{reranking}, apesar da melhor precisão de contexto nominal, sem ganho ponta-a-ponta nesta configuração.
+No Eixo 1, o Phi-4 é o gerador mais fiel e o melhor compromisso global entre cobertura e ancoragem, em par com o Qwen~3 em fidelidade; a AMALIA SFT é a mais completa em valores extraídos, à custa de alucinar quando devia abster-se; a comparação controlada dentro da família AMALIA favorece claramente a SFT sobre a DPO em cobertura e relevância, sem diferença robusta em fidelidade; e a especialização em português do Gervásio não superou o ascendente generalista nesta configuração.
 
+No Eixo 2, nenhum \textit{pipeline} domina os restantes, mas o desenho permite recomendações concretas, consoante o perfil de risco da aplicação:
+\begin{itemize}
+    \item \textbf{se a prioridade é evitar alucinação e garantir ancoragem}: Phi-4 ou Qwen~3 com \texttt{chunks\_2500}, que combina fidelidade elevada, alucinação nula e a melhor abstenção correta da amostra (0,964, Qwen~3); a evidência para \texttt{chunks\_2500} é mais forte na abstenção do que na fidelidade;
+    \item \textbf{se a prioridade é a completude}: Phi-4 ou Ministral com \texttt{top\_k\_10} ou \texttt{hybrid\_weighted}, idealmente com verificação das respostas, dada a perda de fidelidade (a perda de fidelidade dos híbridos é uma tendência a posteriori);
+    \item \textbf{em qualquer caso}: manter a exigência de citação de fontes, que evita a degeneração em ciclos observada no Gervásio;
+    \item \textbf{a evitar}: o \textit{reranking} como solução única, pois a melhor precisão de contexto não se traduz em melhor fidelidade; e a AMALIA SFT sempre que a alucinação seja crítica.
+\end{itemize}
 
 \section{Considerações Finais}
 \label{sec:conclusoes}
 
-Este projeto construiu uma infraestrutura completa de avaliação de LLMs com RAG sobre documentação administrativa em português europeu: um corpus de 23 atas com metadados fiáveis; um pipeline modular de referência e oito variantes de ablação; seis modelos organizados em dois eixos de comparação controlada; um protocolo de avaliação que combina métricas RAGAS, julgadas por um modelo externo à amostra, com métricas determinísticas de precisão, alucinação e abstenção; e um conjunto inicial de 28 perguntas com respostas de referência confirmadas junto das fontes.
+Este projeto construiu uma infraestrutura completa de avaliação de LLMs com RAG sobre documentação administrativa em português europeu: um corpus de 23 atas com metadados fiáveis; um \textit{pipeline} modular de referência e oito variantes de ablação; seis modelos organizados em dois eixos de comparação controlada; um protocolo de avaliação que combina métricas RAGAS, julgadas por um modelo externo à amostra, com métricas determinísticas de precisão, alucinação e abstenção; e um conjunto inicial de 28 perguntas com respostas de referência confirmadas junto das fontes.
 
-A fase experimental está concluída: os seis modelos foram executados e avaliados nos nove \textit{pipelines}, com métricas RAGAS julgadas pelo modelo juiz e métricas determinísticas próprias (Secções~\ref{sec:resultados-obtidos} e~\ref{sec:discussao}). Os resultados confirmam a viabilidade do desenho: a recuperação comportou-se de forma constante entre modelos, permitindo atribuir as diferenças ao gerador, e o juiz LLM demonstrou-se complementar, e não redundante, face às métricas determinísticas. As conclusões principais apontam para o Phi-4 como gerador mais fiel, para a variante SFT como preferível face à DPO na família AMALIA, e para decisões de \textit{pipeline} de efeito comprovado (\textit{chunks} maiores, recuperação híbrida ponderada e, sobretudo, a exigência de citação de fontes como âncora da geração).
+A fase experimental principal está concluída; faltam as réplicas dos \textit{baselines}: os seis modelos foram executados e avaliados nos nove \textit{pipelines} (Secções~\ref{sec:resultados-obtidos} e~\ref{sec:discussao}). Os resultados confirmam a viabilidade do desenho: a recuperação comportou-se de forma constante entre modelos, o que permite atribuir as diferenças ao gerador, e o juiz LLM mostrou-se complementar, e não redundante, face às métricas determinísticas.
 
-O trabalho seguinte consiste em: alargar o conjunto de perguntas até 40 a 60 (meta de $\geq$5 por categoria, com validação por dois membros do grupo), em particular nos tipos \texttt{temporal} e \texttt{votacao}, onde todos os modelos são fracos; repetir a avaliação do \texttt{rerank} da AMALIA SFT cujas três amostras ficaram por julgar; e estudar combinações das variantes de \textit{pipeline} com efeitos positivos (\texttt{chunks\_2500} + \texttt{hybrid\_weighted} + \texttt{top\_k\_10}).
+Para além da classificação dos modelos, a análise transversal permite cinco conclusões. Primeira: o gerador explica a maior parte da variação (50 a 83\,\%), pelo que a escolha do modelo precede, em importância, a afinação do \textit{pipeline}. Segunda: os modelos falham em sentidos opostos, uns por excesso de resposta (a AMALIA SFT alucina em cerca de 58\,\% das perguntas sem resposta) e outros por excesso de recusa (o Gervásio recusa indevidamente 28\,\% das perguntas com resposta, $\approx$24 sem truncagens), e a abstenção correta, enquanto métrica agregada, oculta esta diferença. Terceira: o \textit{pipeline} funciona como seletor do ponto de operação entre fidelidade e cobertura, e só os \textit{chunks} maiores melhoraram ambas as dimensões em média, sem robustez à escolha da referência. Quarta: a cobertura do contexto, e não a sua precisão nominal, é o que prevê a qualidade das respostas, e o \textit{reranking} ilustra o risco de otimizar a métrica errada. Quinta: nesta amostra, a estratégia de alinhamento (SFT \textit{vs.}\ DPO) separa mais os modelos do que a escala, e a exigência de citação de fontes evita, em alguns modelos, a degeneração em ciclos. A experiência de controlo mostrou ainda diferenças entre execuções por explicar (até 0,113 em \texttt{faithfulness} e 0,096 em valores corretos), que obrigam a privilegiar padrões consistentes entre modelos e referências e que as réplicas previstas deverão esclarecer.
+
+O trabalho seguinte consiste em:
+\begin{itemize}
+    \item alargar o conjunto de perguntas até 40 a 60 (meta de $\geq$5 por categoria, com validação por dois membros do grupo), em particular nos tipos \texttt{temporal} e \texttt{votacao}, onde todos os modelos são fracos;
+    \item reexecutar os \textit{baselines} do Phi-4, da SFT e do Ministral com versão e \textit{digest} do Ollama registados, \texttt{num\_ctx} fixo e número de \textit{tokens} do \textit{prompt} por resposta, para identificar a origem das diferenças face ao controlo;
+    \item repetir as execuções do Gervásio com outra decodificação (por exemplo, penalização de repetição), para testar se a degeneração vem do modelo quantizado ou da decodificação gulosa;
+    \item repetir cada configuração várias vezes, para estimar a variância intra-célula, e repetir a avaliação do \texttt{rerank} da AMALIA SFT, cujas três amostras ficaram por julgar;
+    \item validar uma amostra de respostas com avaliadores humanos ou com um segundo juiz;
+    \item estudar combinações das variantes de \textit{pipeline} com efeitos positivos (\texttt{chunks\_2500} + \texttt{hybrid\_weighted} + \texttt{top\_k\_10});
+    \item testar a hipótese explicativa do \textit{reranking}, analisando que excertos o \textit{cross-encoder} retira do contexto e como isso afeta a ancoragem.
+\end{itemize}
 
 \appendix
 
@@ -847,7 +926,7 @@ O trabalho seguinte consiste em: alargar o conjunto de perguntas até 40 a 60 (m
 
 \subsection{Pré-requisitos}
 
-O pipeline usa Python 3.10 (versão do ambiente de desenvolvimento atual) ou superior, e o Tesseract com a língua portuguesa:
+O \textit{pipeline} usa Python 3.10 (versão do ambiente de desenvolvimento atual) ou superior, e o Tesseract com a língua portuguesa:
 \begin{verbatim}
 sudo apt install ocrmypdf tesseract-ocr-por
 conda create -n atas python=3.10 -y
@@ -859,21 +938,21 @@ Os modelos (geradores, juiz e \textit{embeddings}) estão no servidor Ollama da 
 
 \subsection{Passos}
 
-Os scripts aceitam \texttt{--pipeline <nome>}; sem esta opção, usam o \texttt{baseline}.
+Os \textit{scripts} aceitam \texttt{--pipeline <nome>}; sem esta opção, usam o \texttt{baseline}.
 
 \begin{enumerate}
     \item Colocar os PDFs das atas em \texttt{data/atas/};
-    \item executar OCR e ingestão: \texttt{python src/ingest.py};
-    \item verificar o \textit{output} para confirmar a extração correta de números e datas;
+    \item executar o OCR e a ingestão: \texttt{python src/ingest.py};
+    \item verificar o \textit{output}, para confirmar a extração correta de números e datas;
     \item executar a indexação: \texttt{python src/index.py};
     \item verificar a recuperação, sem LLM: \texttt{python src/check\_retrieval.py};
     \item testar com limite: \texttt{python src/run.py --limit 5};
-    \item executar completo: \texttt{python src/run.py};
+    \item executar a versão completa: \texttt{python src/run.py};
     \item avaliar sem RAGAS (rápido): \texttt{python src/evaluate.py --sem-ragas};
     \item avaliar com RAGAS (mais lento): \texttt{python src/evaluate.py}.
 \end{enumerate}
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 
 \bibitem{lewis}
 P.~Lewis \textit{et al.},
@@ -915,10 +994,55 @@ M.~Abdin \textit{et al.},
 ``Phi-4 Technical Report,''
 \textit{arXiv:2412.08905}, 2024.
 
-\bibitem{gemma3}
+\bibitem{gemma4}
 Gemma Team,
-``Gemma 3 Technical Report,''
-\textit{arXiv:2503.19786}, 2025.
+``Gemma 4 Technical Report,''
+\textit{arXiv:2607.02770}, 2026.
+
+\bibitem{ministral}
+Mistral AI,
+``Ministral 3,''
+\textit{arXiv:2601.08584}, 2026.
+
+\bibitem{amalia}
+A.~Simpl\'icio, G.~Vinagre, M.~Moura Ramos, D.~Tavares, R.~Ferreira \textit{et al.},
+``AMALIA Technical Report: A Fully Open Source Large Language Model for European Portuguese,''
+\textit{arXiv:2603.26511}, 2026.
+
+\bibitem{gervasio}
+NLX Group,
+``Gerv\'asio 8B PTPT Decoder,''
+PORTULAN, Hugging Face, 2024. \texttt{https://huggingface.co/PORTULAN/gervasio-8b-portuguese-ptpt-decoder}
+
+\bibitem{embeddinggemma}
+Google DeepMind,
+``EmbeddingGemma: Powerful and Lightweight Text Representations,''
+\textit{arXiv:2509.20354}, 2025.
+
+\bibitem{mmarco}
+L.~Bonifacio, I.~Campiotti, R.~Lotufo and R.~Nogueira,
+``mMARCO: A Multilingual Version of the MS MARCO Passage Ranking Dataset,''
+\textit{arXiv:2108.13897}, 2021.
+
+\bibitem{ocrmypdf}
+OCRmyPDF Developers,
+``OCRmyPDF: adds an OCR text layer to scanned PDF files,''
+Software. \texttt{https://github.com/ocrmypdf/OCRmyPDF}
+
+\bibitem{tesseract}
+R.~Smith,
+``An Overview of the Tesseract OCR Engine,''
+in \textit{Proc.\ Ninth International Conference on Document Analysis and Recognition (ICDAR)}, vol.~2, 2007.
+
+\bibitem{chromadb}
+Chroma,
+``Chroma: The AI-native open-source embedding database,''
+Software. \texttt{https://github.com/chroma-core/chroma}
+
+\bibitem{ollama}
+Ollama,
+``Ollama: Get up and running with large language models locally,''
+Software. \texttt{https://github.com/ollama/ollama}
 
 \end{thebibliography}
 
