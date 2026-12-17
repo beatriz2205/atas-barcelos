@@ -18,7 +18,7 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from common import load_config, read_jsonl, resolve_pipeline, write_jsonl
+from common import info_servidor_ollama, load_config, read_jsonl, resolve_pipeline, write_jsonl
 from rag import Generator, Retriever
 
 
@@ -35,6 +35,8 @@ def meta_da_execucao(cfg: dict, pipeline_name: str, pipeline_cfg: dict, modelo: 
         "git_commit": commit,
         # servidor e token_env registados; a chave só existe no .env, nunca aqui
         "ollama_host": cfg["ollama"]["host"],
+        # versão do Ollama e digest do modelo: um pull intermédio altera as respostas
+        "servidor": info_servidor_ollama(cfg.get("ollama"), modelo.get("model")),
         "modelo": modelo,
         "pipeline": {"nome": pipeline_name, **pipeline_cfg},
         "n_perguntas": len(perguntas),

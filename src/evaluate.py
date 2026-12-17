@@ -78,20 +78,36 @@ def respondivel(row) -> bool:
     return not absteve(row["resposta_referencia"])
 
 
-def metricas_proprias(row) -> dict:
+def metricas_proprias(row, max_tokens: int | None = None) -> dict:
     resp = respondivel(row)
-    abst = absteve(row["resposta"])
+    resposta = row.get("resposta") or ""
+    abst = absteve(resposta)
+    vazia = len(resposta) == 0
     out = {
+        # marcação da geração: resposta vazia e resposta que esgotou o teto de tokens
+        # (verificação do truncamento; as taxas podem ser reportadas com e sem estas)
+        "vazia": float(vazia),
+        "truncada": float(max_tokens is not None and not vazia
+                          and (row.get("tokens_out") or 0) >= max_tokens),
         # 1 se o modelo fez a coisa certa: respondeu quando havia resposta / recusou quando não havia
         "abstencao_correta": float(abst != resp),
         "alucinacao": float(not resp and not abst),       # inventou resposta
         "falsa_recusa": float(resp and abst),              # recusou sem razão
     }
+    if vazia:
+        # uma resposta vazia não é resposta nem recusa: fica de fora das taxas de
+        # abstenção (NaN é ignorado nas médias) em vez de contar como "respondeu"
+        out["abstencao_correta"] = float("nan")
+        out["alucinacao"] = float("nan")
+        out["falsa_recusa"] = float("nan")
     esperados = row.get("valores_esperados") or []
     if resp and esperados:
-        texto = sem_datas_das_citacoes(row["resposta"])
-        r = norm(texto + " " + datas_por_extenso(texto))
-        out["valores_corretos"] = sum(norm(v) in r for v in esperados) / len(esperados)
+        if vazia:
+            out["valores_corretos"] = float("nan")
+        else:
+            texto = sem_datas_das_citacoes(resposta)
+            r = norm(texto + " " + datas_por_extenso(texto))
+            out["valores_corretos"] = sum(norm(v) in r for v in esperados) / len(esperados)
     fontes = row.get("ata_fonte") or []
     if fontes:  # métrica de retrieval: alguma ata certa (pela data da reunião) nos top-k?
         out["retrieval_hit@k"] = float(any(d in fontes for d in row["contextos_datas"]))
@@ -195,14 +211,16 @@ def avaliar_execucao(d: Path, cfg: dict, args) -> pd.DataFrame:
     # Compatibilidade com resultados gerados antes da introdução de pipelines.
     if "pipeline" not in df:
         df["pipeline"] = cfg["default_pipeline"]
-    df = pd.concat([df, pd.DataFrame([metricas_proprias(r) for r in linhas])], axis=1)
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8")) if (d / "meta.json").exists() else {}
+    # o teto de geração vem dos metadados da execução: serve para marcar truncagens
+    max_tokens = ((meta.get("pipeline") or {}).get("generation") or {}).get("max_tokens")
+    df = pd.concat([df, pd.DataFrame([metricas_proprias(r, max_tokens) for r in linhas])], axis=1)
     if not args.sem_ragas:
         df = df.merge(avaliar_ragas(df, cfg, timeout_s=args.timeout),
                       on=["id", "modelo", "pipeline"], how="left")
 
     df.drop(columns=COLS_FORA, errors="ignore").to_csv(d / "avaliacao.csv", index=False)
     df.groupby("tipo")[numericas(df)].mean().round(3).to_csv(d / "resumo_por_tipo.csv")
-    meta = json.loads((d / "meta.json").read_text(encoding="utf-8")) if (d / "meta.json").exists() else {}
     meta["avaliacao"] = {
         "data_hora": pd.Timestamp.now().isoformat(timespec="seconds"),
         "ragas_ativado": not args.sem_ragas,

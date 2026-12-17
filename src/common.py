@@ -111,6 +111,38 @@ def write_jsonl(path, rows) -> None:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
 
+def info_servidor_ollama(ollama_cfg: dict | None, model: str | None = None) -> dict:
+    """Versão do Ollama e digest do modelo no servidor, para rastreabilidade.
+
+    Um `pull` intermédio do mesmo nome de modelo altera as respostas sem que a
+    configuração mude; o digest distingue-os e fica registado em cada meta.json.
+    Falhas de rede não devem bloquear a execução: devolvem campos a None.
+    """
+    info = {"versao": None, "digest": None}
+    if not ollama_cfg:
+        return info
+    headers = {}
+    token = os.environ.get(ollama_cfg.get("token_env", ""), "")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    import httpx
+
+    base = ollama_cfg["host"].rstrip("/")
+    try:
+        info["versao"] = httpx.get(f"{base}/api/version", headers=headers, timeout=10).json().get("version")
+    except Exception:
+        pass
+    if model:
+        try:
+            for m in httpx.get(f"{base}/api/tags", headers=headers, timeout=10).json().get("models", []):
+                if m.get("name") == model:
+                    info["digest"] = m.get("digest")
+                    break
+        except Exception:
+            pass
+    return info
+
+
 def make_client(model_cfg: dict, ollama_cfg: dict | None = None):
     """Constrói o cliente configurado, sem expor a chave em ficheiros do projeto."""
     if ollama_cfg:
