@@ -255,11 +255,14 @@ def main():
                          "equivalem a sem timeout, para execuções autónomas sem supervisão")
     ap.add_argument("--models", nargs="*", help="Avaliar só estes modelos (por omissão, todos)")
     ap.add_argument("--pipelines", nargs="*", help="Avaliar só estes pipelines (por omissão, todos)")
+    ap.add_argument("--outputs-dir", help="Pasta de resultados alternativa")
     ap.add_argument("--so-agregar", action="store_true",
                     help="Não avalia nada: só refaz os CSV globais a partir dos avaliacao.csv")
     args = ap.parse_args()
 
     cfg = load_config()
+    if args.outputs_dir:
+        cfg["paths"]["outputs_dir"] = str(Path(args.outputs_dir).resolve())
     out = Path(cfg["paths"]["outputs_dir"])
     # procura em outputs/<modelo>/<pipeline>/answers.jsonl (uma pasta de execução por
     # modelo x pipeline); arquivos em subpastas (ex.: variacoes/) e ficheiros com outros

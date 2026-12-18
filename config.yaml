@@ -42,6 +42,7 @@ pipeline_defaults: &pipeline_defaults
     top_k: 5
   generation:
     temperature: 0.0
+    num_ctx: 32768              # fixar a janela de contexto usada nas comparações
     # 4096: o Qwen 3 gera raciocínio (<think>) antes da resposta. Com 512 esgotava o teto
     # (4 respostas vazias no primeiro ensaio); com 1024 ainda deixava 22 respostas vazias
     # nos pipelines do RQ2 (sobretudo com mais contexto, ex.: top_k_10). Os modelos sem

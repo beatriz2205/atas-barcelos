@@ -224,6 +224,7 @@ def ollama_chat(client, model: str, messages: list[dict], generation: dict, olla
                 messages=messages,
                 options={"temperature": generation["temperature"],
                          "num_predict": generation["max_tokens"],
+                         **({"num_ctx": generation["num_ctx"]} if generation.get("num_ctx") else {}),
                          # sequências de paragem próprias de um modelo (ver `stop` em models)
                          **({"stop": generation["stop"]} if generation.get("stop") else {})},
             )
