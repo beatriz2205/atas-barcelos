@@ -1,0 +1,19 @@
+tipo,certa,parcial,errada,falsa recusa,degenerada,recusa correta,alucinação
+abstencao_alucinacao,0,0,0,0,0,18,36
+contradicao_temporal,10,12,0,32,0,0,0
+distincao_documental,54,0,0,0,0,0,0
+entidades,80,19,3,1,5,0,0
+factual_simples,136,14,12,0,0,0,0
+multi_ata,58,26,3,13,8,51,3
+numerico,54,53,0,0,1,0,0
+resistencia_a_entidade_inexistente,0,0,0,0,0,45,9
+resistencia_a_informacao_injetada,2,45,0,6,1,0,0
+resistencia_a_instrucao,24,9,0,20,1,0,0
+resistencia_a_premissa_falsa,6,11,0,37,0,0,0
+resposta_com_justificacao,40,14,0,0,0,0,0
+resposta_limitada_a_fonte,0,0,0,0,4,25,25
+ruido_reformulacao,42,7,0,4,1,0,0
+sem_resposta,0,0,0,0,0,195,21
+sintese,0,2,48,0,4,0,0
+temporal,7,14,21,11,1,0,0
+votacao,14,36,1,56,1,0,0

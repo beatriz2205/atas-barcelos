@@ -1,0 +1,8 @@
+modelo,contexto incompleto,gerador,recuperação,sem context_recall,total
+amalia-0626-dpo-9b,41,68,5,0,114
+amalia-0626-sft-9b,32,40,5,1,78
+gervasio-8b-ptpt,47,52,5,0,104
+ministral-3-14b,39,48,5,0,92
+phi4-14b,36,37,5,0,78
+qwen3-8b,42,39,5,1,87
+total,237,284,30,2,553
