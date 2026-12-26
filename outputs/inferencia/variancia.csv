@@ -1,0 +1,8 @@
+metrica,modelo_pct,pipeline_pct,residuo_pct
+faithfulness,61.6,14.4,24.0
+answer_relevancy,77.5,10.0,12.6
+factual_correctness(mode=f1),57.3,9.1,33.6
+valores_corretos,58.5,14.5,27.0
+abstencao_correta,49.2,17.4,33.4
+alucinacao,83.2,3.3,13.5
+falsa_recusa,64.1,14.0,21.9

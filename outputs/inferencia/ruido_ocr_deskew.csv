@@ -1,8 +1,8 @@
 metrica,pipeline,efeito,ic_inf,ic_sup,p,n_perguntas,n_pares,modelos_favoraveis,p_holm
-faithfulness,ocr_deskew,0.0126,-0.0119,0.0374,0.3561,20,113,3/6,0.3561
-answer_relevancy,ocr_deskew,0.0049,-0.0128,0.0257,0.6477,20,118,2/6,0.6477
-factual_correctness(mode=f1),ocr_deskew,0.0036,-0.0159,0.0242,0.7577,20,115,5/6,0.7577
-valores_corretos,ocr_deskew,0.0205,0.0,0.0448,0.251,20,118,2/6,0.251
-abstencao_correta,ocr_deskew,0.0,-0.018,0.018,1.0,28,166,0/6,1.0
+faithfulness,ocr_deskew,0.0124,-0.012,0.0371,0.3477,20,115,3/6,0.3477
+answer_relevancy,ocr_deskew,0.0048,-0.0126,0.0245,0.6431,20,120,2/6,0.6431
+factual_correctness(mode=f1),ocr_deskew,0.0035,-0.016,0.0237,0.7519,20,116,5/6,0.7519
+valores_corretos,ocr_deskew,0.0201,0.0,0.0438,0.2429,20,120,2/6,0.2429
+abstencao_correta,ocr_deskew,0.0,-0.0179,0.0179,1.0,28,168,0/6,1.0
 alucinacao,ocr_deskew,0.0208,0.0,0.0625,1.0,8,48,0/6,1.0
-falsa_recusa,ocr_deskew,-0.0085,-0.0256,0.0,1.0,20,118,1/6,1.0
+falsa_recusa,ocr_deskew,-0.0083,-0.025,0.0,1.0,20,120,1/6,1.0
