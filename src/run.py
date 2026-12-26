@@ -49,9 +49,12 @@ def main():
     ap.add_argument("--models", nargs="*")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--pipeline", help="Nome do pipeline definido em config.yaml")
+    ap.add_argument("--outputs-dir", help="Pasta alternativa para preservar outras execuções")
     args = ap.parse_args()
 
     cfg = load_config()
+    if args.outputs_dir:
+        cfg["paths"]["outputs_dir"] = str(Path(args.outputs_dir).resolve())
     pipeline_name, pipeline_cfg, cfg = resolve_pipeline(cfg, args.pipeline)
     perguntas = [q for q in read_jsonl(cfg["paths"]["questions"])
                  if "PREENCHER" not in str(q)][: args.limit]  # ignora modelos por preencher
