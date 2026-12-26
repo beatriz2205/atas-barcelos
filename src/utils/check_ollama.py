@@ -1,9 +1,14 @@
 """Verifica a chave individual e o acesso ao servidor Ollama.
 
-Uso: python src/check_ollama.py [--model amalia-9b-0626-dpo:latest]
+Uso: python src/utils/check_ollama.py [--model amalia-9b-0626-dpo:latest]
 """
 import argparse
 import time
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
 
 from common import load_config, make_client, ollama_chat
 

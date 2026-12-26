@@ -6,8 +6,8 @@ Produz:
   outputs/resumo_por_tipo.csv           (médias por modelo x tipo de pergunta)
 
 Uso:
-  python src/evaluate.py                 # tudo
-  python src/evaluate.py --sem-ragas     # só métricas determinísticas (rápido, sem juiz)
+  python src/experiencia/evaluate.py                 # tudo
+  python src/experiencia/evaluate.py --sem-ragas     # só métricas determinísticas (rápido, sem juiz)
 """
 import argparse
 import json
@@ -16,6 +16,10 @@ import unicodedata
 from pathlib import Path
 
 import pandas as pd
+
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
 
 from common import Embedder, load_config, read_jsonl, resolve_pipeline
 
@@ -31,7 +35,7 @@ def datas_por_extenso(texto: str) -> str:
     e vinte e cinco"). Sem isto, uma resposta certa perderia os valores esperados "31"
     ou "março" em valores_corretos só por escrever a data de outra forma.
     """
-    from ingest import extrair_datas
+    from experiencia.ingest import extrair_datas
 
     iso = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", texto) + list(extrair_datas(texto))
     return " ".join(
@@ -215,18 +219,32 @@ def avaliar_execucao(d: Path, cfg: dict, args) -> pd.DataFrame:
     # o teto de geração vem dos metadados da execução: serve para marcar truncagens
     max_tokens = ((meta.get("pipeline") or {}).get("generation") or {}).get("max_tokens")
     df = pd.concat([df, pd.DataFrame([metricas_proprias(r, max_tokens) for r in linhas])], axis=1)
+    chave = ["id", "modelo", "pipeline"]
+    ragas_preservado = False
     if not args.sem_ragas:
-        df = df.merge(avaliar_ragas(df, cfg, timeout_s=args.timeout),
-                      on=["id", "modelo", "pipeline"], how="left")
+        df = df.merge(avaliar_ragas(df, cfg, timeout_s=args.timeout), on=chave, how="left")
+    elif (d / "avaliacao.csv").exists():
+        # Só métricas próprias: as colunas RAGAS já calculadas (horas de juiz) mantêm-se,
+        # em vez de o avaliacao.csv ser reescrito sem elas.
+        antigo = pd.read_csv(d / "avaliacao.csv")
+        ragas = [c for c in antigo.columns if c not in df.columns and c not in COLS_FORA]
+        if ragas and set(chave) <= set(antigo.columns):
+            df = df.merge(antigo[chave + ragas], on=chave, how="left")
+            ragas_preservado = True
 
     df.drop(columns=COLS_FORA, errors="ignore").to_csv(d / "avaliacao.csv", index=False)
     df.groupby("tipo")[numericas(df)].mean().round(3).to_csv(d / "resumo_por_tipo.csv")
-    meta["avaliacao"] = {
-        "data_hora": pd.Timestamp.now().isoformat(timespec="seconds"),
-        "ragas_ativado": not args.sem_ragas,
-        "juiz": cfg.get("judge", {}),  # modelo e limites (num_predict, num_ctx)
-        "run_config_ragas": {"max_workers": 2, "timeout_s": args.timeout} if not args.sem_ragas else None,
-    }
+    agora = pd.Timestamp.now().isoformat(timespec="seconds")
+    if ragas_preservado and meta.get("avaliacao"):
+        # o registo do juiz continua a ser o da avaliação RAGAS original
+        meta["avaliacao"]["metricas_proprias_recalculadas"] = agora
+    else:
+        meta["avaliacao"] = {
+            "data_hora": agora,
+            "ragas_ativado": not args.sem_ragas,
+            "juiz": cfg.get("judge", {}),  # modelo e limites (num_predict, num_ctx)
+            "run_config_ragas": {"max_workers": 2, "timeout_s": args.timeout} if not args.sem_ragas else None,
+        }
     (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     return df
 
@@ -270,7 +288,7 @@ def main():
     execucoes = sorted(p.parent for p in out.rglob("answers.jsonl")
                        if len(p.relative_to(out).parts) == 3)
     if not execucoes:
-        raise SystemExit("Sem respostas em outputs/. Corre primeiro src/run.py")
+        raise SystemExit("Sem respostas em outputs/. Corre primeiro src/experiencia/run.py")
 
     if not args.so_agregar:
         alvo = [d for d in execucoes

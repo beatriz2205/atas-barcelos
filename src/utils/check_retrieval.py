@@ -6,15 +6,20 @@ recuperada, nenhum modelo pode acertar. Também permite comparar pipelines
 (ex.: baseline vs hybrid_baseline) antes de gastar chamadas aos modelos.
 
 Uso:
-  python src/check_retrieval.py                         # pipeline predefinido; k = 3, top_k e 10
-  python src/check_retrieval.py --pipeline hybrid_baseline
-  python src/check_retrieval.py --k 5 20                # outros valores de k
+  python src/utils/check_retrieval.py                         # pipeline predefinido; k = 3, top_k e 10
+  python src/utils/check_retrieval.py --pipeline hybrid_baseline
+  python src/utils/check_retrieval.py --k 5 20                # outros valores de k
 """
 import argparse
 from collections import defaultdict
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
+
 from common import load_config, read_jsonl, resolve_pipeline
-from rag import Retriever
+from experiencia.rag import Retriever
 
 
 def main():

@@ -5,10 +5,10 @@ Resultado: outputs/<modelo>/<pipeline>/answers.jsonl + meta.json (rastreabilidad
 da execução: parâmetros efetivos, data, commit do Git).
 
 Uso:
-  python src/run.py                      # todos os modelos, todas as perguntas
-  python src/run.py --pipeline baseline
-  python src/run.py --models qwen3-8b    # só alguns modelos
-  python src/run.py --limit 5            # teste rápido
+  python src/experiencia/run.py                      # todos os modelos, todas as perguntas
+  python src/experiencia/run.py --pipeline baseline
+  python src/experiencia/run.py --models qwen3-8b    # só alguns modelos
+  python src/experiencia/run.py --limit 5            # teste rápido
 """
 import argparse
 import datetime
@@ -18,8 +18,12 @@ from pathlib import Path
 
 from tqdm import tqdm
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
+
 from common import info_servidor_ollama, load_config, read_jsonl, resolve_pipeline, write_jsonl
-from rag import Generator, Retriever
+from experiencia.rag import Generator, Retriever
 
 
 def meta_da_execucao(cfg: dict, pipeline_name: str, pipeline_cfg: dict, modelo: dict,

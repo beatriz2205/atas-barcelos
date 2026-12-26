@@ -23,9 +23,9 @@ A alucinação só se calcula nas perguntas sem resposta e a falsa recusa nas pe
 com resposta (taxas condicionais, sem a diluição pelas restantes perguntas).
 
 Uso:
-  python src/inferencia.py                    # todas as respostas
-  python src/inferencia.py --sem-truncadas    # exclui pares com resposta vazia/truncada
-  python src/inferencia.py --ref ocr_deskew   # outra referência para o RQ2
+  python src/analise/inferencia.py                    # todas as respostas
+  python src/analise/inferencia.py --sem-truncadas    # exclui pares com resposta vazia/truncada
+  python src/analise/inferencia.py --ref ocr_deskew   # outra referência para o RQ2
 Resultados em outputs/inferencia/ (CSV).
 """
 import argparse
@@ -35,8 +35,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
+
 from common import load_config, read_jsonl
-from evaluate import respondivel
+from experiencia.evaluate import respondivel
 
 METRICAS = {
     "faithfulness": "Faith.",
@@ -166,6 +170,23 @@ def comparar_modelos(df, pipelines):
     return pd.DataFrame(linhas)
 
 
+def variancia(resumo: pd.DataFrame) -> pd.DataFrame:
+    """Decomposição da variância das configurações num modelo aditivo (modelo + pipeline
+    + resíduo), em % da soma de quadrados total. Usa as médias por configuração
+    (resumo_por_modelo.csv), uma linha por modelo e pipeline."""
+    linhas = []
+    for m in METRICAS:
+        y = resumo[m]
+        g = y.mean()
+        total = ((y - g) ** 2).sum()
+        sq_mod = ((resumo.groupby("modelo")[m].transform("mean") - g) ** 2).sum()
+        sq_pip = ((resumo.groupby("pipeline")[m].transform("mean") - g) ** 2).sum()
+        linhas.append({"metrica": m, "modelo_pct": 100 * sq_mod / total,
+                       "pipeline_pct": 100 * sq_pip / total,
+                       "residuo_pct": 100 * (total - sq_mod - sq_pip) / total})
+    return pd.DataFrame(linhas)
+
+
 def fmt(r):
     sig = "*" if r.get("p_holm", r["p"]) < 0.05 else " "
     return f"{r['efeito']:+.3f} [{r['ic_inf']:+.3f}, {r['ic_sup']:+.3f}] p={r['p']:.3f}{sig}"
@@ -211,9 +232,9 @@ def main():
                       == c.loc[comuns, "contextos_datas"].astype(str)).groupby(level=0).sum()
         iguais["contextos_iguais"] = ctx_iguais
         iguais = iguais.rename(columns={"sum": "respostas_iguais", "count": "n"})
-        ruido.round(4).to_csv(destino / f"ruido_{controlo}.csv", index=False)
-        ruido_mod.round(4).to_csv(destino / f"ruido_{controlo}_por_modelo.csv", index=False)
-        iguais.to_csv(destino / f"respostas_iguais_{controlo}.csv")
+        ruido.round(4).to_csv(destino / f"ruido_{controlo}{suf}.csv", index=False)
+        ruido_mod.round(4).to_csv(destino / f"ruido_{controlo}_por_modelo{suf}.csv", index=False)
+        iguais.to_csv(destino / f"respostas_iguais_{controlo}{suf}.csv")
         print(f"\n=== Ruído: {controlo} - baseline (mesmo contexto, outra execução)")
         for _, r in ruido.iterrows():
             print(f"   {METRICAS[r['metrica']]:<18} {fmt(r)}")
@@ -228,6 +249,14 @@ def main():
         print(f"-- {comp} ({nome})")
         for _, r in g.iterrows():
             print(f"   {METRICAS[r['metrica']]:<18} {fmt(r)}")
+    resumo = out / "resumo_por_modelo.csv"
+    if resumo.exists() and not args.sem_truncadas and args.ref == "baseline":
+        r = pd.read_csv(resumo)
+        var = variancia(r[r["pipeline"] != REPLICA])
+        var.round(1).to_csv(destino / "variancia.csv", index=False)
+        print("\n=== Decomposição da variância das configurações (% modelo / pipeline / resíduo)")
+        for _, v in var.iterrows():
+            print(f"   {METRICAS[v['metrica']]:<18} {v['modelo_pct']:4.0f} {v['pipeline_pct']:4.0f} {v['residuo_pct']:4.0f}")
     print(f"\nCSV em {destino}/")
 
 

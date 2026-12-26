@@ -21,15 +21,19 @@ E, para as falhas das perguntas com resposta, a origem provável, pelo contexto 
 O hit@k é determinístico; o context_recall vem do juiz RAGAS (sem validação humana),
 por isso a separação entre "contexto incompleto" e "gerador" é indicativa.
 
-Uso:  python src/analise_erros.py      ->  outputs/inferencia/erros_*.csv
+Uso:  python src/analise/analise_erros.py      ->  outputs/inferencia/erros_*.csv
 """
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
+
 from common import load_config, read_jsonl
-from evaluate import absteve, respondivel
+from experiencia.evaluate import absteve, respondivel
 
 REPLICA = "baseline_replica"
 ORDEM = ["certa", "parcial", "errada", "falsa recusa", "degenerada", "sem medida",

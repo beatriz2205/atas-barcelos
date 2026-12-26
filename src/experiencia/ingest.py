@@ -6,7 +6,7 @@ Particularidades das atas de Barcelos tratadas aqui:
   - capitular na 1.ª letra que o extrator perde ("cta n.º 24" em vez de "Acta n.º 24");
   - deliberações organizadas em "PROPOSTA N.º X", que usamos como fronteira de chunk.
 
-Uso:  python src/ingest.py [--pipeline baseline] [--refazer-ocr]
+Uso:  python src/experiencia/ingest.py [--pipeline baseline] [--refazer-ocr]
 """
 import argparse
 import re
@@ -15,6 +15,9 @@ import subprocess
 import sys
 import unicodedata
 from pathlib import Path
+
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
 
 from common import load_config, pipeline_paths, resolve_pipeline, write_jsonl
 
@@ -56,7 +59,9 @@ def palavras_para_numero(tokens: list[str]) -> int | None:
 
 DATA_RE = re.compile(
     r"((?:\b[a-z0-9]+\b[\s-]+){1,4}?)(?:dias?\s+)?(?:do\s+mes\s+)?de\s+("
-    + "|".join(MESES) + r")\s+(?:do\s+ano\s+)?de\s+((?:\b[a-z0-9]+\b\s*){1,7})"
+    # O ano fica num lookahead: lido, mas não consumido. Assim, numa frase com duas datas, a
+    # 1.ª não "come" o dia da 2.ª ("... de 2025 e de trinta e um de março de ...").
+    + "|".join(MESES) + r")\s+(?:do\s+ano\s+)?de\s+(?=((?:\b[a-z0-9]+\b\s*){1,7}))"
 )
 
 

@@ -26,3 +26,8 @@ report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
 report/*.pdf
+
+# Logs de execução (ficam só localmente)
+*.log
+# Scripts pessoais de execução, na raiz do projeto
+/*.sh

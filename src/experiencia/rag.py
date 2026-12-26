@@ -4,7 +4,7 @@ import time
 import unicodedata
 
 from common import Embedder, make_client, ollama_chat, resolve_pipeline
-from index import get_collection
+from experiencia.index import get_collection
 
 NAO_CONSTA = "A informação não consta das atas fornecidas."
 
@@ -114,7 +114,7 @@ class Retriever:
     def data_da_pergunta(self, pergunta: str) -> str | None:
         """Data (AAAA-MM-DD) de uma reunião do corpus mencionada na pergunta, ou None.
         Datas que não correspondem a nenhuma reunião (ex.: premissas falsas) são ignoradas."""
-        from ingest import extrair_data
+        from experiencia.ingest import extrair_data
 
         data = extrair_data(pergunta)
         return data if data in self.datas else None

@@ -1,7 +1,7 @@
 """8) Validação do juiz RAGAS com anotação humana (dois avaliadores).
 
-  python src/validar_juiz.py amostra     # escolhe os casos e cria os ficheiros de anotação
-  python src/validar_juiz.py analisar    # depois de anotar: concordância entre avaliadores e com o juiz
+  python src/analise/validar_juiz.py amostra     # escolhe os casos e cria os ficheiros de anotação
+  python src/analise/validar_juiz.py analisar    # depois de anotar: concordância entre avaliadores e com o juiz
 
 Desenho:
   * 42 casos, 7 por modelo, estratificados pela faithfulness do juiz (3 baixa, 2 média,
@@ -29,10 +29,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from common import load_config, read_jsonl
-from evaluate import absteve, respondivel
 
-RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
+
+from common import load_config, read_jsonl
+from experiencia.evaluate import absteve, respondivel
+
+RAIZ = Path(__file__).resolve().parents[2]
 DESTINO = RAIZ / "data" / "anotacao"
 QUOTAS = {"baixa": 3, "media": 2, "maxima": 2}
 EXCLUIR = {("amalia-0626-dpo-9b", "baseline"), ("amalia-0626-sft-9b", "baseline"),

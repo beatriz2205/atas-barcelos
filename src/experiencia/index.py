@@ -3,11 +3,16 @@
 Os embeddings são calculados pelo `Embedder` (common.py), segundo a secção `embeddings`
 do pipeline: no servidor Ollama (embeddinggemma) ou localmente (bge-m3).
 
-Uso:  python src/index.py [--pipeline baseline]
+Uso:  python src/experiencia/index.py [--pipeline baseline]
 """
 import argparse
 
 import chromadb
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/: common e os pacotes
 
 from common import Embedder, load_config, pipeline_paths, read_jsonl, resolve_pipeline
 
