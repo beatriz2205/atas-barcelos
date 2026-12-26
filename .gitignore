@@ -26,7 +26,3 @@ report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
 report/*.pdf
-
-# Validação do juiz: a chave (modelo e notas do juiz de cada caso) fica fora do Git até ao
-# fim da anotação, para a anotação ser cega; o script validar_juiz.py regenera-a.
-data/anotacao/_chave.csv
