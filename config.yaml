@@ -62,6 +62,13 @@ pipelines:
     <<: *pipeline_defaults
     description: OCR com rotação, chunks por proposta, embeddinggemma, top-5 e prompt com fontes.
 
+  # Réplica: configuração igual à do baseline, executada noutra sessão. Não é uma
+  # variante: mede quanto mudam as respostas e as métricas só por repetir a execução
+  # (servidor, versão do modelo, juiz), o limiar abaixo do qual um efeito é ruído.
+  baseline_replica:
+    <<: *pipeline_defaults
+    description: Repetição do baseline, para medir a variabilidade entre execuções.
+
   # Cada variante altera apenas uma decisão, para conclusões interpretáveis.
   ocr_deskew:
     <<: *pipeline_defaults

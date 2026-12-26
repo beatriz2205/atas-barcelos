@@ -1,0 +1,10 @@
+pipeline,contexto incompleto,gerador,recuperação,sem context_recall,n_falhas
+baseline,0.46,0.43,0.09,0.02,65
+chunks_2500,0.38,0.52,0.1,0.0,60
+filtro_data,0.43,0.48,0.1,0.0,61
+hybrid_baseline,0.57,0.43,0.0,0.0,60
+hybrid_weighted,0.6,0.39,0.0,0.02,57
+ocr_deskew,0.37,0.53,0.1,0.0,62
+prompt_sem_fontes,0.39,0.52,0.08,0.0,71
+rerank,0.33,0.67,0.0,0.0,66
+top_k_10,0.33,0.67,0.0,0.0,51

@@ -1,0 +1,7 @@
+modelo,certa,parcial,errada,falsa recusa,degenerada,recusa correta,alucinação
+amalia-0626-dpo-9b,66,56,21,37,0,56,16
+amalia-0626-sft-9b,102,51,19,7,1,30,42
+gervasio-8b-ptpt,76,31,9,43,25,57,11
+ministral-3-14b,88,42,12,38,0,64,8
+phi4-14b,102,43,10,25,0,63,9
+qwen3-8b,93,39,17,30,1,64,8
