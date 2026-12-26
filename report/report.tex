@@ -90,9 +90,13 @@ A avaliação de LLMs neste contexto permite perceber:
 
 O enquadramento metodológico do projeto apoia-se em três linhas de trabalho. Em primeiro lugar, a geração aumentada por recuperação \cite{lewis} e a recuperação densa de passagens \cite{dpr} estabelecem o paradigma em que um modelo gerador condiciona as suas respostas aos excertos recuperados de um índice de passagens. A recuperação léxica baseada em BM25 \cite{bm25} mantém-se complementar à recuperação semântica, sendo a fusão de ambas, nomeadamente por \textit{Reciprocal Rank Fusion} \cite{rrf}, uma prática corrente em sistemas RAG modernos; a normalização lexical dos dois ramos recorre a \textit{stemming}, para o qual o algoritmo Snowball \cite{snowball} é a implementação de referência para o português.
 
-Em segundo lugar, a avaliação de sistemas RAG tem sido sistematizada pelo \textit{framework} RAGAS \cite{ragas}, que introduz métricas julgadas por LLM para a fidelidade e a relevância das respostas e para a qualidade dos contextos recuperados. Este projeto adota essas métricas e complementa-as com métricas determinísticas próprias, de modo a que os resultados não dependam exclusivamente de um juiz automatizado.
+Em segundo lugar, a avaliação de sistemas RAG tem sido sistematizada pelo \textit{framework} RAGAS \cite{ragas}, que introduz métricas julgadas por LLM para a fidelidade e a relevância das respostas e para a qualidade dos contextos recuperados, e pelo ARES \cite{ares}, que usa um pequeno conjunto anotado por pessoas para corrigir os erros do juiz. O recurso a um LLM como juiz só é defensável quando a sua concordância com avaliadores humanos é medida \cite{mtbench}, e o próprio RAGAS foi validado dessa forma, mas em inglês e sobre a Wikipédia \cite{ragas}. Trabalhos em domínios especializados mostram que essa validação não se transfere automaticamente \cite{ragastelecom}. Este projeto adota as métricas do RAGAS, complementa-as com métricas determinísticas próprias e valida o juiz com dois avaliadores humanos (Secção~\ref{subsec:validacao-juiz}).
 
-Em terceiro lugar, a amostra de modelos avaliados acompanha o panorama recente de LLMs abertos multilingues, nas famílias Qwen \cite{qwen3}, Phi \cite{phi4} e Mistral \cite{ministral}, bem como o esforço emergente de especialização em português europeu, representado neste estudo pelos modelos Gervásio \cite{gervasio} e AMALIA \cite{amalia}. A comparação controlada entre variantes de afinação da mesma família (SFT e DPO) segue a prática dos estudos de ablação entre estratégias de alinhamento.
+Em terceiro lugar, a literatura recente separa as falhas dos sistemas RAG consoante a informação esteja ou não disponível. O RGB \cite{rgb} define quatro capacidades (robustez ao ruído, rejeição quando não há resposta, integração de informação de vários documentos e robustez a factos contraditórios), que correspondem aproximadamente aos tipos de pergunta deste estudo (\texttt{sem\_resposta}, \texttt{multi\_ata}, \texttt{contradicao\_temporal}). Joren et al.\ \cite{suficiente} introduzem a noção de contexto suficiente e mostram que os modelos abertos alucinam ou se abstêm mesmo quando o contexto contém a resposta; a abstenção, por sua vez, é hoje estudada como um comportamento a avaliar em si mesmo \cite{abstencao}. A análise de erros deste trabalho segue esta linha, separando as falhas de recuperação das falhas com contexto completo.
+
+Em quarto lugar, a avaliação de LLMs com poucas perguntas exige inferência estatística explícita. Miller \cite{errorbars} recomenda comparações emparelhadas por pergunta e intervalos de confiança, e Bowyer et al.\ \cite{bowyer} mostram que, com menos de algumas centenas de perguntas, os intervalos baseados no teorema do limite central são enganadores. Acresce que temperatura 0 não garante respostas idênticas entre execuções \cite{atil}. O presente estudo adota inferência emparelhada por reamostragem e mede a variabilidade entre execuções antes de interpretar os efeitos.
+
+Por fim, a amostra de modelos avaliados acompanha o panorama recente de LLMs abertos multilingues, nas famílias Qwen \cite{qwen3}, Phi \cite{phi4} e Mistral \cite{ministral}, bem como o esforço emergente de especialização em português europeu, representado neste estudo pelos modelos Gervásio \cite{gervasio} e AMALIA \cite{amalia}. A comparação controlada entre variantes de afinação da mesma família (SFT e DPO) segue a prática dos estudos de ablação entre estratégias de alinhamento. No setor público português, a viabilidade de serviços baseados em modelos abertos alojados localmente foi demonstrada recentemente \cite{soberana}; a avaliação de RAG sobre documentos municipais em português europeu, com o rigor descrito acima, permanece pouco explorada.
 
 \section{Corpus de Atas}
 \label{sec:corpus}
@@ -718,7 +722,7 @@ O Ministral é, dos dois modelos de 14B, o que tem maior cobertura média de val
 As tabelas da Secção~\ref{sec:resultados-obtidos} descrevem 54 configurações. Esta secção pergunta o que delas se pode concluir com 28 perguntas. A resposta organiza-se numa tese, sustentada por três análises independentes: \emph{neste domínio, a recuperação ao nível do documento está praticamente resolvida; o que decide a qualidade é o gerador, e em particular o seu comportamento perante a dúvida (responder ou recusar); as variantes do \textit{pipeline} alteram as perguntas individuais em que o sistema falha, mas não melhoram o conjunto de forma mensurável}. A Secção~\ref{subsec:ruido} mede a variabilidade entre execuções; a Secção~\ref{subsec:rq1} mostra que as diferenças entre modelos a excedem; a Secção~\ref{subsec:rq2} mostra que as diferenças entre \textit{pipelines} não a excedem; e a Secção~\ref{subsec:erros} localiza a origem das falhas.
 
 \paragraph{Método de inferência.}
-As médias por configuração (uma por modelo e \textit{pipeline}) deitam fora a informação por pergunta. Como cada pergunta é respondida por todos os modelos em todos os \textit{pipelines}, as comparações são emparelhadas, e a unidade de análise é a pergunta (\texttt{src/inferencia.py}). Para cada comparação calcula-se a diferença pergunta a pergunta; o intervalo de confiança a 95\,\% (IC95) obtém-se por \textit{bootstrap}, reamostrando perguntas (com todos os modelos de cada pergunta, porque as respostas à mesma pergunta não são independentes), e o valor-$p$ por permutação de sinais ao nível da pergunta. Nos efeitos de \textit{pipeline}, os valores-$p$ são corrigidos pelo método de Holm sobre as oito variantes de cada métrica. A alucinação calcula-se apenas sobre as 8 perguntas sem resposta e a falsa recusa sobre as 20 com resposta (taxas condicionais). Com amostras tão pequenas, o IC95 por \textit{bootstrap} é ligeiramente otimista e pode excluir o zero com $p > 0{,}05$; as decisões baseiam-se no valor-$p$ de permutação.
+As médias por configuração (uma por modelo e \textit{pipeline}) deitam fora a informação por pergunta. Como cada pergunta é respondida por todos os modelos em todos os \textit{pipelines}, as comparações são emparelhadas, e a unidade de análise é a pergunta (\texttt{src/analise/inferencia.py}). Para cada comparação calcula-se a diferença pergunta a pergunta; o intervalo de confiança a 95\,\% (IC95) obtém-se por \textit{bootstrap}, reamostrando perguntas (com todos os modelos de cada pergunta, porque as respostas à mesma pergunta não são independentes), e o valor-$p$ por permutação de sinais ao nível da pergunta. Nos efeitos de \textit{pipeline}, os valores-$p$ são corrigidos pelo método de Holm sobre as oito variantes de cada métrica. A alucinação calcula-se apenas sobre as 8 perguntas sem resposta e a falsa recusa sobre as 20 com resposta (taxas condicionais). Com amostras tão pequenas, o IC95 por \textit{bootstrap} é ligeiramente otimista e pode excluir o zero com $p > 0{,}05$; as decisões baseiam-se no valor-$p$ de permutação, como recomendado para avaliações com poucas perguntas \cite{errorbars,bowyer}.
 
 \subsection{Validação do Desenho e Variabilidade entre Execuções}
 \label{subsec:ruido}
@@ -749,12 +753,12 @@ Ministral~3~14B & 26 & 20 & 6 & 22/11 / 7/12 \\ \bottomrule
 
 Em média sobre os seis modelos, a repetição não produz nenhuma diferença significativa: $+0{,}012$ em \texttt{faithfulness} (IC95 $[-0{,}012;\ +0{,}037]$, $p = 0{,}35$) e $+0{,}020$ em valores corretos ($[0{,}000;\ +0{,}043]$, $p = 0{,}24$). Mas a variabilidade concentra-se em três modelos: o Phi-4, a AMALIA SFT e o Ministral mudam 6 a 8 respostas com o mesmo \textit{prompt}, contra 0 ou 1 nos restantes, e no Ministral a \texttt{faithfulness} varia $+0{,}113$ só por repetir a execução ($[+0{,}020;\ +0{,}216]$, $p = 0{,}04$ sem correção). Nestes três modelos, o \texttt{baseline} foi gerado semanas antes das variantes, o que é compatível com uma alteração do servidor ou da versão do modelo entre sessões, que os metadados antigos não permitem identificar (a versão do Ollama e o \textit{digest} dos modelos só passaram a ser registados depois). A AMALIA DPO, com um \texttt{baseline} da mesma data, só muda uma resposta com o mesmo \textit{prompt}, pelo que a data não explica tudo. A variabilidade do juiz é menor: em 133 pares de respostas e contextos idênticos, mais de 95\,\% dos julgamentos coincidem ao milésimo.
 
-Duas consequências orientam o resto da discussão. Primeira: em média, o ruído é pequeno face aos efeitos que se procuram, mas num modelo isolado pode atingir 0,1, pelo que nenhuma conclusão se apoia na diferença entre duas execuções de um só modelo. Segunda: as afirmações seguintes baseiam-se em comparações emparelhadas por pergunta, agregadas sobre os modelos ou sobre os \textit{pipelines}, e o \texttt{ocr\_deskew} serve de termo de comparação para o que é ruído.
+Este resultado é coerente com a literatura, que documenta respostas diferentes entre execuções com temperatura 0 \cite{atil}. Duas consequências orientam o resto da discussão. Primeira: em média, o ruído é pequeno face aos efeitos que se procuram, mas num modelo isolado pode atingir 0,1, pelo que nenhuma conclusão se apoia na diferença entre duas execuções de um só modelo. Segunda: as afirmações seguintes baseiam-se em comparações emparelhadas por pergunta, agregadas sobre os modelos ou sobre os \textit{pipelines}, e o \texttt{ocr\_deskew} serve de termo de comparação para o que é ruído.
 
 \subsection{Validação do Juiz com Anotação Humana}
 \label{subsec:validacao-juiz}
 
-A validação original do RAGAS foi feita em inglês, sobre a Wikipédia \cite{ragas}; nada garante que se transfira para atas municipais em português europeu, julgadas por um modelo aberto de 26B. Para o verificar, dois avaliadores (os autores) anotaram, de forma independente e cega, 42 respostas (\texttt{src/validar\_juiz.py}): sete por modelo, estratificadas pela \texttt{faithfulness} do juiz (três baixas, duas intermédias e duas máximas), retiradas de perguntas com resposta, de execuções que não serão refeitas e sem respostas vazias ou truncadas. Os casos foram apresentados por ordem aleatória, sem indicação do modelo, do \textit{pipeline} nem das notas do juiz. Cada resposta recebeu duas notas numa escala de 0, 0,5 e 1: \emph{suportada} (tudo o que afirma está nos excertos recuperados; uma recusa não afirma nada e conta como suportada) e \emph{correta} (contém a informação essencial da resposta de referência). A estratificação aumenta a variância da amostra, pelo que as correlações obtidas tendem a ser mais altas do que numa amostra aleatória.
+A validação original do RAGAS foi feita em inglês, sobre a Wikipédia \cite{ragas}, e estudos noutros domínios mostram que as métricas nem sempre se transferem \cite{ragastelecom}; nada garante que se transfira para atas municipais em português europeu, julgadas por um modelo aberto de 26B. Para o verificar, dois avaliadores (os autores) anotaram, de forma independente e cega, 42 respostas (\texttt{src/analise/validar\_juiz.py}): sete por modelo, estratificadas pela \texttt{faithfulness} do juiz (três baixas, duas intermédias e duas máximas), retiradas de perguntas com resposta, de execuções que não serão refeitas e sem respostas vazias ou truncadas. Os casos foram apresentados por ordem aleatória, sem indicação do modelo, do \textit{pipeline} nem das notas do juiz. Cada resposta recebeu duas notas numa escala de 0, 0,5 e 1: \emph{suportada} (tudo o que afirma está nos excertos recuperados; uma recusa não afirma nada e conta como suportada) e \emph{correta} (contém a informação essencial da resposta de referência). A estratificação aumenta a variância da amostra, pelo que as correlações obtidas tendem a ser mais altas do que numa amostra aleatória.
 
 \begin{table}[h!]
 \centering\footnotesize
@@ -886,7 +890,7 @@ Dentro destes limites, as observações seguintes são consistentes com os dados
 \subsection{Onde Está o Erro}
 \label{subsec:erros}
 
-Para localizar a origem das falhas, cada uma das 1512 respostas (54 configurações $\times$ 28 perguntas) foi classificada num desfecho (\texttt{src/analise\_erros.py}). Nas perguntas com resposta: \emph{certa} (todos os valores esperados presentes), \emph{parcial}, \emph{errada}, \emph{falsa recusa} ou \emph{degenerada} (vazia ou truncada no teto). Nas perguntas sem resposta: \emph{recusa correta} ou \emph{alucinação}. Cada falha numa pergunta com resposta foi depois atribuída a uma origem provável: \emph{recuperação}, se nenhuma das atas certas está nos excertos (\textit{hit@k} = 0, critério determinístico); \emph{contexto incompleto}, se a ata certa está nos excertos mas o juiz considera que falta informação (\texttt{context\_recall} $< 1$); e \emph{gerador}, se o contexto continha toda a informação (\texttt{context\_recall} = 1). Como a fronteira entre as duas últimas depende do juiz, a sua separação é indicativa.
+Para localizar a origem das falhas, cada uma das 1512 respostas (54 configurações $\times$ 28 perguntas) foi classificada num desfecho (\texttt{src/analise/analise\_erros.py}). Nas perguntas com resposta: \emph{certa} (todos os valores esperados presentes), \emph{parcial}, \emph{errada}, \emph{falsa recusa} ou \emph{degenerada} (vazia ou truncada no teto). Nas perguntas sem resposta: \emph{recusa correta} ou \emph{alucinação}. Cada falha numa pergunta com resposta foi depois atribuída a uma origem provável: \emph{recuperação}, se nenhuma das atas certas está nos excertos (\textit{hit@k} = 0, critério determinístico); \emph{contexto incompleto}, se a ata certa está nos excertos mas o juiz considera que falta informação (\texttt{context\_recall} $< 1$); e \emph{gerador}, se o contexto continha toda a informação (\texttt{context\_recall} = 1). Como a fronteira entre as duas últimas depende do juiz, a sua separação é indicativa.
 
 \begin{table}[h!]
 \centering\footnotesize
@@ -909,7 +913,7 @@ Degenerada & 0 & 12 & 10 & 23 \\ \midrule
 Só 5\,\% das falhas se devem a não recuperar a ata certa, e correspondem todas a uma única pergunta (Q24) nos cinco \textit{pipelines} que não a resolvem. Os restantes 95\,\% ocorrem com a ata certa no contexto. Destes, 43\,\% têm contexto incompleto, o que aponta para a granularidade do excerto (a informação necessária está dispersa ou cortada entre \textit{chunks}) e é coerente com a relação, ao nível dos \textit{pipelines}, entre o \texttt{context\_recall} e a redução da falsa recusa ($r = -0{,}80$, $n = 8$, descritiva). Os 51\,\% restantes ocorrem com o contexto completo: o modelo tinha a informação e falhou. Das 72 respostas ``erradas'' com contexto incompleto, 48 são perguntas de \texttt{sintese}, em que o valor reflete sobretudo uma limitação da métrica de valores corretos, que não capta respostas longas, e 21 são perguntas temporais.
 
 \paragraph{A falsa recusa é sobretudo um erro do gerador.}
-Das 180 falsas recusas, 106 aconteceram com o contexto completo: o modelo afirmou que a informação não constava das atas quando constava dos excertos que lhe foram dados. A proporção varia por modelo: 26 em 37 na AMALIA DPO, 25 em 38 no Ministral, 23 em 43 no Gervásio, 17 em 25 no Phi-4, 15 em 30 no Qwen~3 e nenhuma das 7 da AMALIA SFT. As falsas recusas concentram-se em tipos de pergunta que exigem uma leitura cuidadosa do contexto: votação (56 de 108 respostas), premissa falsa (37 de 54) e contradição temporal (32 de 54).
+Das 180 falsas recusas, 106 aconteceram com o contexto completo: o modelo afirmou que a informação não constava das atas quando constava dos excertos que lhe foram dados. A proporção varia por modelo: 26 em 37 na AMALIA DPO, 25 em 38 no Ministral, 23 em 43 no Gervásio, 17 em 25 no Phi-4, 15 em 30 no Qwen~3 e nenhuma das 7 da AMALIA SFT. O padrão replica, num domínio e numa língua diferentes, o observado por Joren et al.\ \cite{suficiente}: com contexto suficiente, os modelos abertos ainda falham, e uma parte das falhas são abstenções. As falsas recusas concentram-se em tipos de pergunta que exigem uma leitura cuidadosa do contexto: votação (56 de 108 respostas), premissa falsa (37 de 54) e contradição temporal (32 de 54).
 
 \paragraph{Perfis de erro.}
 Como a abstenção correta é o complemento da soma da alucinação e da falsa recusa, dois modelos podem ter a mesma abstenção correta e comportar-se de maneira oposta. A Tabela~\ref{tab:perfis} apresenta as taxas condicionais nos nove \textit{pipelines}. A AMALIA SFT tem um \textbf{perfil expansivo} (alucina em 58\,\% das perguntas sem resposta, quase nunca recusa indevidamente); o Ministral, um \textbf{perfil conservador} (alucina pouco, recusa indevidamente 21\,\%); a AMALIA DPO e o Gervásio, um \textbf{perfil misto}; o Qwen~3 e o Phi-4, um \textbf{perfil equilibrado}. Os perfis são estáveis entre \textit{pipelines}, mas a taxa de alucinação assenta em 8 perguntas, pelo que as diferenças entre modelos nesta dimensão são descritivas. Em documentação administrativa, os dois erros têm custos distintos: a falsa recusa é visível e recuperável (o utilizador pode consultar a ata), enquanto a alucinação apresenta como real uma deliberação inexistente.
@@ -934,7 +938,7 @@ Gervásio~8B$^{a}$ & 11 (15\,\%) & 43 (24\,\%) & 23 & misto \\ \bottomrule
 \end{table}
 
 \paragraph{O gerador pesa mais do que o \textit{pipeline}.}
-A decomposição da variância das 54 configurações num modelo aditivo (modelo, \textit{pipeline} e resíduo) dá a mesma leitura por outra via: o modelo explica 50\,\% a 83\,\% da variância de cada métrica, contra 3\,\% a 17\,\% do \textit{pipeline} (Tabela~\ref{tab:variancia}). O resíduo (13\,\% a 34\,\%) agrega a interação modelo--\textit{pipeline} e a variabilidade entre execuções, que a Tabela~\ref{tab:ruido} mostra não ser desprezável em três modelos.
+A decomposição da variância das 54 configurações num modelo aditivo (modelo, \textit{pipeline} e resíduo) dá a mesma leitura por outra via: o modelo explica 49\,\% a 83\,\% da variância de cada métrica, contra 3\,\% a 17\,\% do \textit{pipeline} (Tabela~\ref{tab:variancia}). O resíduo (13\,\% a 34\,\%) agrega a interação modelo--\textit{pipeline} e a variabilidade entre execuções, que a Tabela~\ref{tab:ruido} mostra não ser desprezável em três modelos.
 
 \begin{table}[h!]
 \centering\footnotesize
@@ -947,7 +951,7 @@ Fidelidade (\texttt{faithfulness}) & 62 & 14 & 24 \\
 Relevância (\texttt{answer\_relevancy}) & 77 & 10 & 13 \\
 F1 factual & 57 & 9 & 34 \\
 Valores corretos & 59 & 14 & 27 \\
-Abstenção correta & 50 & 17 & 33 \\
+Abstenção correta & 49 & 17 & 33 \\
 Alucinação & 83 & 3 & 13 \\
 Falsa recusa & 64 & 14 & 22 \\ \bottomrule
 \end{tabular}
@@ -1041,7 +1045,7 @@ conda activate atas
 pip install -r requirements.txt
 \end{verbatim}
 
-Os modelos (geradores, juiz e \textit{embeddings}) estão no servidor Ollama da universidade e não precisam de ser descarregados. Cada membro copia \texttt{.env.example} para \texttt{.env} e coloca a sua chave em \texttt{OLLAMA\_TOKEN}. O acesso verifica-se com \texttt{python src/check\_ollama.py}.
+Os modelos (geradores, juiz e \textit{embeddings}) estão no servidor Ollama da universidade e não precisam de ser descarregados. Cada membro copia \texttt{.env.example} para \texttt{.env} e coloca a sua chave em \texttt{OLLAMA\_TOKEN}. O acesso verifica-se com \texttt{python src/utils/check\_ollama.py}.
 
 \subsection{Passos}
 
@@ -1049,14 +1053,14 @@ Os \textit{scripts} aceitam \texttt{--pipeline <nome>}; sem esta opção, usam o
 
 \begin{enumerate}
     \item Colocar os PDFs das atas em \texttt{data/atas/};
-    \item executar o OCR e a ingestão: \texttt{python src/ingest.py};
+    \item executar o OCR e a ingestão: \texttt{python src/experiencia/ingest.py};
     \item verificar o \textit{output}, para confirmar a extração correta de números e datas;
-    \item executar a indexação: \texttt{python src/index.py};
-    \item verificar a recuperação, sem LLM: \texttt{python src/check\_retrieval.py};
-    \item testar com limite: \texttt{python src/run.py --limit 5};
-    \item executar a versão completa: \texttt{python src/run.py};
-    \item avaliar sem RAGAS (rápido): \texttt{python src/evaluate.py --sem-ragas};
-    \item avaliar com RAGAS (mais lento): \texttt{python src/evaluate.py}.
+    \item executar a indexação: \texttt{python src/experiencia/index.py};
+    \item verificar a recuperação, sem LLM: \texttt{python src/utils/check\_retrieval.py};
+    \item testar com limite: \texttt{python src/experiencia/run.py --limit 5};
+    \item executar a versão completa: \texttt{python src/experiencia/run.py};
+    \item avaliar sem RAGAS (rápido): \texttt{python src/experiencia/evaluate.py --sem-ragas};
+    \item avaliar com RAGAS (mais lento): \texttt{python src/experiencia/evaluate.py}.
 \end{enumerate}
 
 \begin{thebibliography}{99}
@@ -1150,6 +1154,56 @@ Software. \texttt{https://github.com/chroma-core/chroma}
 Ollama,
 ``Ollama: Get up and running with large language models locally,''
 Software. \texttt{https://github.com/ollama/ollama}
+
+\bibitem{ares}
+J.~Saad-Falcon, O.~Khattab, C.~Potts and M.~Zaharia,
+``ARES: An Automated Evaluation Framework for Retrieval-Augmented Generation Systems,''
+in \textit{Proc.\ NAACL}, 2024.
+
+\bibitem{mtbench}
+L.~Zheng et al.,
+``Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena,''
+in \textit{Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track}, 2023.
+
+\bibitem{ragastelecom}
+S.~Roychowdhury et al.,
+``Evaluation of RAG Metrics for Question Answering in the Telecom Domain,''
+arXiv:2407.12873, 2024.
+
+\bibitem{rgb}
+J.~Chen, H.~Lin, X.~Han and L.~Sun,
+``Benchmarking Large Language Models in Retrieval-Augmented Generation,''
+in \textit{Proc.\ AAAI}, 2024.
+
+\bibitem{suficiente}
+H.~Joren et al.,
+``Sufficient Context: A New Lens on Retrieval Augmented Generation Systems,''
+in \textit{Proc.\ ICLR}, 2025.
+
+\bibitem{abstencao}
+B.~Wen et al.,
+``Know Your Limits: A Survey of Abstention in Large Language Models,''
+\textit{Transactions of the Association for Computational Linguistics}, 2025.
+
+\bibitem{errorbars}
+E.~Miller,
+``Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations,''
+arXiv:2411.00640, 2024.
+
+\bibitem{bowyer}
+S.~Bowyer, L.~Aitchison and D.~R.~Ivanova,
+``Position: Don't Use the CLT in LLM Evals With Fewer Than a Few Hundred Datapoints,''
+arXiv:2503.01747, 2025.
+
+\bibitem{atil}
+B.~Atil et al.,
+``Non-Determinism of `Deterministic' LLM Settings,''
+arXiv:2408.04667, 2024.
+
+\bibitem{soberana}
+A.~Branco et al.,
+``Sovereign AI-based Public Services are Viable and Affordable,''
+arXiv:2603.01869, 2026.
 
 \end{thebibliography}
 
