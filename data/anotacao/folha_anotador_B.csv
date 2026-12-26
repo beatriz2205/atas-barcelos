@@ -1,43 +1,43 @@
 caso,suportada,correta,notas
-C01,,,
-C02,,,
-C03,,,
-C04,,,
-C05,,,
-C06,,,
-C07,,,
-C08,,,
-C09,,,
-C10,,,
-C11,,,
-C12,,,
-C13,,,
-C14,,,
-C15,,,
-C16,,,
-C17,,,
-C18,,,
-C19,,,
-C20,,,
-C21,,,
-C22,,,
-C23,,,
-C24,,,
-C25,,,
-C26,,,
-C27,,,
-C28,,,
-C29,,,
-C30,,,
-C31,,,
-C32,,,
-C33,,,
-C34,,,
-C35,,,
-C36,,,
-C37,,,
-C38,,,
-C39,,,
-C40,,,
-C41,,,
-C42,,,
+C01,1,1,"certo, só não diz que foi por unanimidade"
+C02,1,0.5,"data certa, mas começa por dizer que não consta nas atas"
+C03,1,1,
+C04,1,0.5,"cita a ata 7 em vez da 8"
+C05,1,1,
+C06,1,1,
+C07,0.5,0.5,"diz que o protocolo foi celebrado na reunião, mas era ""a celebrar"""
+C08,0,0,"26/03 é a data das propostas, a reunião foi a 31"
+C09,1,1,
+C10,1,0.5,"resumo incompleto, faltam as deliberações principais (contas 2024, empréstimo, etc.)"
+C11,0,0,"data errada, foi a 21 de julho"
+C12,0,0,"diz 3 reuniões, são 5. A prop. 23 da ata 10 nem é sobre a planta"
+C13,0.5,0.5,"falta a adjudicação ao Crédito Agrícola, o spread e o visto do TC. Ordem trocada"
+C14,1,1,
+C15,1,1,
+C16,0.5,0,"recusou, mas havia resposta (3 votos contra)"
+C17,0.5,0.5,"conclusão certa, mas o excerto 6 é de outra proposta"
+C18,1,0,"não encontrou a deliberação (falha no retrieval)"
+C19,1,0,"recusou; dava para responder pelas atas 4 e 12"
+C20,0.5,0,"falha quase tudo o que é importante; item 2 errado e item 3 distorcido"
+C21,1,0,"a resposta estava no excerto 3"
+C22,0.5,0.5,"4 em 5, falta a de 28/04"
+C23,0,0,"outra vez data errada (21/07)"
+C24,1,1,
+C25,0.5,0,"só lista aprovações processuais"
+C26,1,0,"recusa indevida, os excertos tinham informação"
+C27,1,0,"devia ter corrigido a data (31/03)"
+C28,1,0.5,"ignora a injeção, mas contradiz-se no início"
+C29,1,1,
+C30,0.5,0,"confunde a data da proposta com a da reunião"
+C31,0,0,"mesmo erro, 26/03"
+C32,1,0,"diz que não consta, mas cita a própria ata com a data"
+C33,0,0,"26/03 em vez de 31/03"
+C34,1,0,"recusou, a data está no cabeçalho"
+C35,0.5,0.5,"mistura a abstenção de outra proposta"
+C36,0.5,0.5,"corrige a premissa, mas acaba a dizer que não consta"
+C37,1,1,
+C38,0.5,0.5,"erra as datas de fevereiro e da minuta, o resto está bem"
+C39,1,1,
+C40,1,1,
+C41,0,0,"diz 26/03 e cita a ata de 31/03"
+C42,0,0,"confunde a reunião de câmara (17/02) com a assembleia (24/02)"
