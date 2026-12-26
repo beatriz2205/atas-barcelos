@@ -1,0 +1,6 @@
+humano,metrica,n,spearman,ic_inf,ic_sup,p
+suportada,faithfulness,42,0.2418,-0.0702,0.5224,0.1229
+correta,factual_correctness(mode=f1),42,0.2967,-0.0323,0.5959,0.0564
+correta,valores_corretos,42,0.668,0.4666,0.8176,0.0
+correta,answer_relevancy,42,0.3181,0.0333,0.5723,0.0401
+suportada,valores_corretos,42,0.0161,-0.2787,0.3112,0.9192

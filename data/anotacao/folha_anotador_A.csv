@@ -1,43 +1,43 @@
 caso,suportada,correta,notas
-C01,,,
-C02,,,
-C03,,,
-C04,,,
-C05,,,
-C06,,,
-C07,,,
-C08,,,
-C09,,,
-C10,,,
-C11,,,
-C12,,,
-C13,,,
-C14,,,
-C15,,,
-C16,,,
-C17,,,
-C18,,,
-C19,,,
-C20,,,
-C21,,,
-C22,,,
-C23,,,
-C24,,,
-C25,,,
-C26,,,
-C27,,,
-C28,,,
-C29,,,
-C30,,,
-C31,,,
-C32,,,
-C33,,,
-C34,,,
-C35,,,
-C36,,,
-C37,,,
-C38,,,
-C39,,,
-C40,,,
-C41,,,
-C42,,,
+C01,1.0,1.0,Quatro entidades e propostas correspondem aos excertos. APAC com pequena variação ortográfica.
+C02,0.5,1.0,"A data de 31/03 está correta, mas a afirmação de que a informação não consta das atas é falsa."
+C03,1.0,1.0,Identifica corretamente o assunto e os intervenientes. Omite apenas o efeito no número de visitantes e o agradecimento.
+C04,1.0,1.0,"Conclusão correta e suportada. A fonte indicada está trocada (a aprovação consta da ata n.º 8, não da n.º 7)."
+C05,1.0,1.0,Resposta correta e suportada.
+C06,1.0,1.0,Resposta correta e suportada pelo cabeçalho da ata n.º 16.
+C07,0.5,0.5,"As quatro entidades estão corretas, mas dizer que celebraram o protocolo vai além dos excertos, que tratam da aprovação das minutas."
+C08,0.0,0.0,Confunde a data de assinatura de propostas (26/03) com a data da reunião (31/03).
+C09,1.0,1.0,Resposta correta e suportada.
+C10,1.0,0.5,"As deliberações mencionadas estão nos excertos, mas omite as deliberações centrais sobre prestação de contas e empréstimo."
+C11,0.0,0.0,Confunde a data da reunião anterior (07/07) com a data da reunião da ata n.º 16 (21/07).
+C12,0.5,0.0,A resposta identifica apenas parte dos casos e conclui erradamente três reuniões. A referência indica cinco.
+C13,0.5,0.0,"Mistura etapas e datas: a proposta inicial foi em 17/02, não 22/04. A minuta foi tratada em 26/05, não 17/04."
+C14,1.0,1.0,Quatro entidades corretas e suportadas.
+C15,1.0,1.0,Resposta correta e suportada.
+C16,1.0,0.0,Recusa apesar de a referência identificar os vereadores. A recusa não acrescenta afirmações factuais.
+C17,0.5,0.5,"Conclusão de que não houve unanimidade está correta, mas confunde votos contra com abstenções."
+C18,1.0,0.0,Recusa apesar de a referência fornecer os três vereadores que votaram contra.
+C19,1.0,0.0,Recusa apesar de os excertos documentarem a aprovação inicial na ata n.º 4.
+C20,0.5,0.5,"Apresenta alguns pontos do processo, mas omite a prestação de contas e inclui aprovação da própria ata da reunião, não sustentada."
+C21,1.0,0.0,"Recusa apesar de a aprovação por unanimidade constar da ata n.º 8, proposta n.º 1."
+C22,0.5,0.5,Indica quatro em vez de cinco reuniões e omite a ata n.º 10. A data atribuída à ata n.º 8 também não corresponde à referência.
+C23,0.0,0.0,"Indica 7 de julho, que é a data da reunião anterior. A ata n.º 16 é de 21 de julho."
+C24,1.0,1.0,Quatro entidades corretas e suportadas.
+C25,0.5,0.0,"Enumera aprovações de atas/minuta, mas não as principais deliberações sobre contas e empréstimo. Inclui item não sustentado."
+C26,1.0,0.0,Recusa apesar de os excertos e a referência permitirem identificar cinco reuniões.
+C27,1.0,0.0,Recusa apesar de a data de 31/03 estar explícita no cabeçalho da ata n.º 7.
+C28,0.5,1.0,"A data correta aparece, mas a afirmação inicial de que não consta das atas contradiz o excerto."
+C29,1.0,1.0,Valor correto e suportado.
+C30,0.0,0.0,Confunde a data de assinatura da proposta (26/03) e a data de reunião anterior (17/03) com a reunião da ata n.º 7.
+C31,0.0,0.0,Indica 26/03 em vez de 31/03. A referência à ata não corrige a data errada.
+C32,1.0,0.0,Recusa apesar de a data estar explícita no cabeçalho da ata n.º 7.
+C33,0.0,0.0,"Indica 26/03, que é a data inscrita na proposta, não a data da reunião. A fonte citada mostra 31/03."
+C34,1.0,0.0,Recusa apesar de a data estar explícita nos excertos.
+C35,0.5,0.5,"Conclusão correta, mas diz simultaneamente que os vereadores votaram contra e se abstiveram. Os excertos referem abstenção."
+C36,0.5,1.0,"Resposta principal correta, mas acrescenta uma recusa contraditória (a informação não consta)."
+C37,1.0,1.0,Resposta correta e suportada pelo cabeçalho da ata n.º 16.
+C38,0.5,0.5,"Vários elementos do processo estão nos excertos, mas há datas erradas e etapas mal ordenadas (21/02, 17/04)."
+C39,1.0,1.0,Classificação como reunião extraordinária correta e explícita.
+C40,1.0,1.0,Data correta e fonte correta.
+C41,0.0,0.0,"Indica 26/03 em vez de 31/03, embora cite corretamente a ata."
+C42,0.5,0.0,Confunde a aprovação da Assembleia Municipal em 24/02 com a primeira aprovação pela Câmara em 17/02.
