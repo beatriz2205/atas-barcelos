@@ -25,7 +25,6 @@ report/*.toc
 report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
-report/*.pdf
 
 # Logs de execução (ficam só localmente)
 *.log
