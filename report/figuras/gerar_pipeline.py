@@ -98,14 +98,14 @@ X1 = {"ing": 262, "idx": 262 + BW + G}
 grupo(X1["ing"] - P, Y1 - 46, 2 * BW + G + 2 * P, BH + 46 + P, "Preparação do corpus")
 cilindro(100, Y1 - 6, 160, 120, "data/atas/", "23 atas em PDF")
 caixa(X1["ing"], Y1, BW, BH, "passo", "Ingestão", ["OCR, limpeza, excertos"], "ingest.py")
-caixa(X1["idx"], Y1, BW, BH, "passo", "Indexação", ["vetores (bge-m3)"], "index.py")
+caixa(X1["idx"], Y1, BW, BH, "passo", "Indexação", ["EmbeddingGemma"], "index.py")
 ym1 = linha_media(Y1)
 seta([(180, ym1), (X1["ing"], ym1)], "PDF", (208, ym1 - 10))
 seta([(X1["ing"] + BW, ym1), (X1["idx"], ym1)],
      "excertos", (X1["ing"] + BW + G / 2, ym1 - 10))
 xdb = X1["idx"] + BW + P + 150
-cilindro(xdb, Y1 - 6, 190, 120, "ChromaDB", "índice pesquisável")
-seta([(X1["idx"] + BW, ym1), (xdb - 95, ym1)], "guarda", (X1["idx"] + BW + (xdb - 95 - X1["idx"] - BW) / 2, ym1 - 10))
+cilindro(xdb, Y1 - 6, 190, 120, "ChromaDB", "base de dados vetorial")
+seta([(X1["idx"] + BW, ym1), (xdb - 95, ym1)], "vetores", (X1["idx"] + BW + (xdb - 95 - X1["idx"] - BW) / 2, ym1 - 10))
 
 # Linha 2: experiência e análise
 Y2 = 352
@@ -122,18 +122,19 @@ caixa(20, Y2 + 10, 160, BH - 20, "entrada", "Perguntas", ["28, com referência"]
 seta([(180, ym2), (X2["rec"], ym2)])
 seta([(X2["rec"] + BW, ym2), (X2["ger"], ym2)], "excertos", (X2["rec"] + BW + G / 2, ym2 - 10))
 seta([(X2["ger"] + BW, ym2), (X2["ava"], ym2)], "respostas", (X2["ger"] + BW + G / 2, ym2 - 10))
-seta([(X2["ava"] + BW, ym2), (xa, ym2)], "notas", ((X2["ava"] + BW + xa) / 2, ym2 - 10))
+seta([(X2["ava"] + BW, ym2), (xa, ym2)], "métricas", ((X2["ava"] + BW + xa) / 2, ym2 - 10))
 
 # ChromaDB -> Recuperação (cotovelo entre as duas linhas)
 yc = Y1 + 114 + 50
 crec = X2["rec"] + BW / 2
-seta([(xdb, Y1 + 114), (xdb, yc), (crec, yc), (crec, Y2)], "pesquisa", ((xdb + crec) / 2 + 40, yc - 10))
+seta([(xdb, Y1 + 114), (xdb, yc), (crec, yc), (crec, Y2)], "pesquisa por semelhança", ((xdb + crec) / 2 + 40, yc - 10))
 
 # em baixo: servidor e anotação
 YB, HB = Y2 + BH + 64, 78
-cg, cv = X2["ger"] + BW / 2, X2["ava"] + BW / 2
-caixa(X2["ger"], YB, X2["ava"] + BW - X2["ger"], HB, "externo", "Servidor Ollama (UMinho)",
-      ["modelos avaliados · juiz gemma4:26b"], tracejado=True)
+cr, cg, cv = X2["rec"] + BW / 2, X2["ger"] + BW / 2, X2["ava"] + BW / 2
+caixa(X2["rec"], YB, X2["ava"] + BW - X2["rec"], HB, "externo", "Servidor Ollama (UMinho)",
+      ["embeddings · modelos avaliados · juiz gemma4:26b"], tracejado=True)
+seta([(cr, YB), (cr, Y2 + BH)], tracejada=True)
 seta([(cg, YB), (cg, Y2 + BH)], tracejada=True)
 seta([(cv, YB), (cv, Y2 + BH)], tracejada=True)
 caixa(xa, YB, BW, HB, "entrada", "Anotação", ["2 avaliadores"])

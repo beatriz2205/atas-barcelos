@@ -1,0 +1,15 @@
+metrica,fator,niveis,n_perguntas,variancia_obs,p
+faithfulness,modelo,6,20,0.003972,0.0002
+faithfulness,pipeline,9,20,0.00096,0.184163
+answer_relevancy,modelo,6,20,0.006888,0.001
+answer_relevancy,pipeline,9,20,0.00088,0.0016
+factual_correctness(mode=f1),modelo,6,20,0.001311,0.286143
+factual_correctness(mode=f1),pipeline,9,20,0.000204,0.620676
+valores_corretos,modelo,6,20,0.003732,0.012997
+valores_corretos,pipeline,9,20,0.000921,0.169966
+abstencao_correta,modelo,6,28,0.001697,0.433913
+abstencao_correta,pipeline,9,28,0.000597,0.083783
+alucinacao,modelo,6,8,0.027435,0.0022
+alucinacao,pipeline,9,8,0.001104,0.827834
+falsa_recusa,modelo,6,20,0.005643,0.008998
+falsa_recusa,pipeline,9,20,0.001227,0.0008

@@ -1,7 +1,7 @@
-modelo,respostas_iguais,n,contextos_iguais
-amalia-0626-dpo-9b,25,28,27
-amalia-0626-sft-9b,19,28,26
-gervasio-8b-ptpt,26,28,27
-ministral-3-14b,20,28,27
-phi4-14b,18,28,27
-qwen3-8b,25,28,27
+modelo,respostas_iguais,n,contextos_iguais,respostas_diferentes_mesmo_contexto
+amalia-0626-dpo-9b,25,28,26,1
+amalia-0626-sft-9b,19,28,25,6
+gervasio-8b-ptpt,26,28,26,0
+ministral-3-14b,20,28,26,6
+phi4-14b,18,28,26,8
+qwen3-8b,25,28,26,1

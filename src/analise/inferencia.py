@@ -8,6 +8,9 @@ modelos em todos os pipelines, por isso as comparações são emparelhadas.
     em cada modelo; o efeito global é a média sobre todos os pares (modelo, pergunta).
   * Diferença entre modelos (RQ1): diferença modelo A - modelo B, pergunta a pergunta,
     no baseline e em média sobre os pipelines.
+  * Teste global (RQ1 e RQ2): o fator (modelo ou pipeline) importa? Um único teste por
+    métrica, sem comparações múltiplas: permutam-se os rótulos do fator dentro de cada
+    pergunta e compara-se a variância das médias por nível com a observada.
   * Ruído (se existir a execução baseline_replica): a mesma estatística entre duas
     execuções com a mesma configuração. Um efeito menor do que este não se distingue
     da variabilidade entre execuções.
@@ -17,7 +20,7 @@ Incerteza:
     cada pergunta, porque as respostas à mesma pergunta não são independentes);
   * valor-p por permutação de sinais ao nível da pergunta (sob a hipótese nula, trocar
     variante e referência numa pergunta não muda nada), com correção de Holm sobre as
-    variantes de cada métrica.
+    variantes de cada métrica (RQ2) e sobre os três pares planeados de cada métrica (RQ1).
 
 A alucinação só se calcula nas perguntas sem resposta e a falsa recusa nas perguntas
 com resposta (taxas condicionais, sem a diluição pelas restantes perguntas).
@@ -55,6 +58,8 @@ METRICAS = {
 MAIOR_E_MELHOR = {m: m not in ("alucinacao", "falsa_recusa") for m in METRICAS}
 PARES_RQ1 = [("phi4-14b", "ministral-3-14b"), ("qwen3-8b", "gervasio-8b-ptpt"),
              ("amalia-0626-sft-9b", "amalia-0626-dpo-9b"), ("phi4-14b", "qwen3-8b")]
+PARES_EXPLORATORIOS = {("phi4-14b", "qwen3-8b")}  # fora da família corrigida por Holm
+B_GLOBAL = 5000
 REPLICA = "baseline_replica"
 B = 10000
 RNG = np.random.default_rng(2025)
@@ -71,9 +76,9 @@ def carregar(out: Path, sem_truncadas: bool) -> pd.DataFrame:
             mt = ((m.get("pipeline") or {}).get("generation") or {}).get("max_tokens")
         d["modelo"], d["pipeline"] = f.parts[-3], f.parts[-2]
         resp_path = f.with_name("answers.jsonl")
-        if resp_path.exists():  # datas dos excertos recuperados, para comparar contextos
-            datas = {r["id"]: r.get("contextos_datas") for r in read_jsonl(resp_path)}
-            d["contextos_datas"] = d["id"].map(datas)
+        if resp_path.exists():  # texto completo dos excertos, para comparar contextos
+            ctx = {r["id"]: "\x1e".join(r.get("contextos") or []) for r in read_jsonl(resp_path)}
+            d["contextos"] = d["id"].map(ctx)
         resp = d["resposta"].fillna("").astype(str)
         d["_invalida"] = (resp.str.strip() == "") | (
             (d["tokens_out"].fillna(0) >= mt) if mt else False)
@@ -166,7 +171,42 @@ def comparar_modelos(df, pipelines):
                 s = estatistica(dif.mean(axis=0).to_frame().T)
                 if s:
                     linhas.append({"metrica": met, "comparacao": f"{a} - {b}",
-                                   "pipelines": nome, **s})
+                                   "pipelines": nome,
+                                   "exploratoria": (a, b) in PARES_EXPLORATORIOS, **s})
+    res = pd.DataFrame(linhas)
+    # Holm sobre os pares planeados de cada métrica, como no RQ2 sobre as variantes
+    plan = ~res["exploratoria"]
+    res.loc[plan, "p_holm"] = res[plan].groupby(["metrica", "pipelines"])["p"].transform(holm)
+    return res
+
+
+def teste_global(df, modelos, pipelines):
+    """O modelo (ou o pipeline) importa? Estatística: variância das médias por nível do
+    fator, sobre as perguntas e o outro fator. Nula: dentro de cada pergunta, os rótulos
+    do fator são permutáveis (a mesma permutação para todos os níveis do outro fator)."""
+    linhas = []
+    for met in METRICAS:
+        t = tabela(df, met)
+        perguntas = [q for q in t.columns if t[q].notna().any()]
+        a = np.full((len(perguntas), len(modelos), len(pipelines)), np.nan)
+        for i, m in enumerate(modelos):
+            for j, p in enumerate(pipelines):
+                if (m, p) in t.index:
+                    a[:, i, j] = t.loc[(m, p), perguntas].to_numpy(dtype=float)
+        nq = a.shape[0]
+        for fator, eixo in (("modelo", 1), ("pipeline", 2)):
+            outro = 3 - eixo
+            obs = float(np.nanvar(np.nanmean(a, axis=(0, outro))))
+            k = a.shape[eixo]
+            perm = np.argsort(RNG.random((B_GLOBAL, nq, k)), axis=-1)
+            if eixo == 1:
+                x = np.take_along_axis(a[None], perm[..., None], axis=2)
+            else:
+                x = np.take_along_axis(a[None], perm[:, :, None, :], axis=3)
+            nulos = np.nanvar(np.nanmean(x, axis=(1, outro + 1)), axis=-1)
+            p = (np.sum(nulos >= obs - 1e-15) + 1) / (B_GLOBAL + 1)
+            linhas.append({"metrica": met, "fator": fator, "niveis": k,
+                           "n_perguntas": nq, "variancia_obs": obs, "p": p})
     return pd.DataFrame(linhas)
 
 
@@ -228,9 +268,12 @@ def main():
         comuns = b.index.intersection(c.index)
         iguais = (b.loc[comuns, "resposta"].fillna("") == c.loc[comuns, "resposta"].fillna("")
                   ).groupby(level=0).agg(["sum", "count"])
-        ctx_iguais = (b.loc[comuns, "contextos_datas"].astype(str)
-                      == c.loc[comuns, "contextos_datas"].astype(str)).groupby(level=0).sum()
-        iguais["contextos_iguais"] = ctx_iguais
+        mesmo_ctx = (b.loc[comuns, "contextos"].astype(str)
+                     == c.loc[comuns, "contextos"].astype(str))
+        mesma_resp = (b.loc[comuns, "resposta"].fillna("").str.strip()
+                      == c.loc[comuns, "resposta"].fillna("").str.strip())
+        iguais["contextos_iguais"] = mesmo_ctx.groupby(level=0).sum()
+        iguais["respostas_diferentes_mesmo_contexto"] = (mesmo_ctx & ~mesma_resp).groupby(level=0).sum()
         iguais = iguais.rename(columns={"sum": "respostas_iguais", "count": "n"})
         ruido.round(4).to_csv(destino / f"ruido_{controlo}{suf}.csv", index=False)
         ruido_mod.round(4).to_csv(destino / f"ruido_{controlo}_por_modelo{suf}.csv", index=False)
@@ -240,15 +283,24 @@ def main():
             print(f"   {METRICAS[r['metrica']]:<18} {fmt(r)}")
         print("   respostas iguais / 28 por modelo: "
               + ", ".join(f"{m} {int(v['respostas_iguais'])}" for m, v in iguais.iterrows()))
-        print("   (a ordem das datas dos excertos também é comparada: contextos_iguais no CSV)")
+        print("   (contextos_iguais compara o texto completo dos excertos recuperados)")
 
     rq1 = comparar_modelos(df, pipelines)
     rq1.round(4).to_csv(destino / f"comparacao_modelos{suf}.csv", index=False)
-    print("\n=== RQ1: diferença entre modelos, emparelhada por pergunta (sem correção múltipla)")
+    print("\n=== RQ1: diferença entre modelos, emparelhada por pergunta")
+    print("    * = p de Holm < 0,05 sobre os três pares planeados (a 4.ª comparação é exploratória)")
     for (comp, nome), g in rq1.groupby(["comparacao", "pipelines"], sort=False):
         print(f"-- {comp} ({nome})")
         for _, r in g.iterrows():
-            print(f"   {METRICAS[r['metrica']]:<18} {fmt(r)}")
+            ph = "" if pd.isna(r.get("p_holm")) else f" p_holm={r['p_holm']:.3f}"
+            print(f"   {METRICAS[r['metrica']]:<18} {fmt(r)}{ph}")
+
+    glob_ = teste_global(df, modelos, pipelines)
+    glob_.round(6).to_csv(destino / f"teste_global{suf}.csv", index=False)
+    print("\n=== Teste global por permutação dentro de cada pergunta (o fator importa?)")
+    for met, g in glob_.groupby("metrica", sort=False):
+        v = {r["fator"]: r["p"] for _, r in g.iterrows()}
+        print(f"   {METRICAS[met]:<18} modelo p={v['modelo']:.4f}   pipeline p={v['pipeline']:.4f}")
     resumo = out / "resumo_por_modelo.csv"
     if resumo.exists() and not args.sem_truncadas and args.ref == "baseline":
         r = pd.read_csv(resumo)

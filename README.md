@@ -47,7 +47,7 @@ questions.jsonl ─────────────────────�
 | `src/utils/check_retrieval.py` | *hit@k* da recuperação, sem chamar os geradores | Sim (embeddings) |
 | `src/experiencia/run.py` | Gera as respostas (recuperação partilhada por todos os modelos) | Sim |
 | `src/experiencia/evaluate.py` | Métricas próprias e RAGAS por execução; agrega os CSV globais | Só com RAGAS |
-| `src/analise/inferencia.py` | RQ1, RQ2, ruído entre execuções e decomposição da variância | Não |
+| `src/analise/inferencia.py` | RQ1, RQ2 (testes globais e por par), ruído entre execuções e decomposição da variância | Não |
 | `src/analise/analise_erros.py` | Desfecho de cada resposta e origem das falhas | Não |
 | `src/analise/validar_juiz.py` | Amostra para anotação humana e concordância com o juiz | Não |
 | `src/reproduzir_analise.sh` | Corre todos os passos de análise acima, por ordem | Não |
@@ -82,6 +82,7 @@ python -m unittest discover -s tests
 | `tab:ruido` Variabilidade entre execuções | `inferencia/ruido_ocr_deskew*.csv`, `respostas_iguais_ocr_deskew.csv` | `inferencia.py` |
 | `tab:validacao` Validação do juiz | `inferencia/validacao_juiz.csv` | `validar_juiz.py analisar` |
 | `tab:medias-modelo` Média de cada modelo | `outputs/resumo_por_modelo.csv` | `evaluate.py --so-agregar` |
+| `tab:global` Teste global (modelo e pipeline) | `inferencia/teste_global.csv` | `inferencia.py` |
 | `tab:rq1` Diferenças entre modelos | `inferencia/comparacao_modelos.csv` | `inferencia.py` |
 | `tab:efeitos` Efeito de cada variante | `inferencia/efeitos_pipeline.csv` (ganhos e perdas: `erros_casos.csv`) | `inferencia.py`, `analise_erros.py` |
 | `tab:origem` Origem das falhas | `inferencia/erros_origem_por_modelo.csv`, `erros_origem_por_pipeline.csv` | `analise_erros.py` |
